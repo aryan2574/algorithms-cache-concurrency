@@ -59,6 +59,19 @@ Colour = layout (blue row-major, orange column-major, green tile-wise); line sty
 
 Blue dashed = recursive, vermillion solid = iterative. Grey band on the ratio plot = ±10% noise. Vertical dotted lines = working set (`16n` bytes) vs L1 / L2 / L3.
 
+## Figures for experiment 03
+
+| Name | Needs | Shows |
+|---|---|---|
+| `overview` | `timings` and/or `poly-timings` | time against n for the three algorithms of each problem, ideal slopes in grey |
+| `speedup` | `timings` and/or `poly-timings` | time of the other algorithms divided by the time of Strassen / Karatsuba |
+| `normalised` | `timings` and/or `poly-timings` | time / n³ (matrices) or time / n² (polynomials): flat = that exponent |
+| `exponents` | `timings` and/or `poly-timings` | measured log-log slope (largest four sizes) against the theoretical exponent |
+| `cutoff_sweep` | `cutoff-sweep` | time against the recursion cutoff, best cutoff starred, baseline dotted |
+| `recursion_counts` | (diagram) | sub-problems per recursion depth: 8 vs 7 and 4 vs 3 |
+
+Grey dotted = standard algorithm, blue dashed = plain divide and conquer (8-way / 4-way), vermillion solid = Strassen / Karatsuba.
+
 ## Code layout
 
 ```text
@@ -70,6 +83,7 @@ scripts/plot/
     ├── style.py           colours, labels, save() with footnote
     ├── experiment01.py    one function per figure
     ├── experiment02.py    merge-sort figures
+    ├── experiment03.py    recursive matrix / polynomial multiplication figures
     └── diagrams.py
 ```
 

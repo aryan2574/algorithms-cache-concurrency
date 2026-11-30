@@ -20,7 +20,8 @@ docs/
 └── 01-matrix-multiplication/ # generated figures and diagrams
 experiments/
 ├── 01-matrix-multiplication/ # report, code, benchmark.conf, notes/, results/
-└── 02-merge-sort/            # recursive vs iterative mergesort
+├── 02-merge-sort/            # recursive vs iterative mergesort
+└── 03-recursive-algorithms/  # Strassen, Karatsuba: code, unit tests, report, results/
 scripts/                      # shared measurement + figure tooling
 ```
 
@@ -33,6 +34,7 @@ scripts/                      # shared measurement + figure tooling
 |---|---|---|---|
 | 01 | Matrix multiplication (+ transpose) | done | [README](experiments/01-matrix-multiplication/README.md) · [findings](docs/findings.md) |
 | 02 | Merge sort (recursive vs iterative) | done | [README](experiments/02-merge-sort/README.md) · [findings](docs/findings.md) |
+| 03 | Recursive matrix multiplication (Strassen) and polynomial multiplication (Karatsuba) | done | [README](experiments/03-recursive-algorithms/README.md) · [findings](docs/findings.md) |
 
 ## Build and run
 
@@ -43,6 +45,8 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel
 ./build/experiments/01-matrix-multiplication/matrix_multiplication row_wise 512
 ./build/experiments/02-merge-sort/merge_sort recursive 65536
+./build/experiments/03-recursive-algorithms/recursive_tests                      # unit tests
+./build/experiments/03-recursive-algorithms/recursive_algorithms mm_strassen 1024 5 32
 ```
 
 On Visual Studio (multi-config): `cmake -S . -B build` then `cmake --build build --config Release --parallel`. Use a Release build for timings (Debug is ~35× slower here).

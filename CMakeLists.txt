@@ -13,3 +13,4 @@ endif()
 
 add_subdirectory(experiments/01-matrix-multiplication)
 add_subdirectory(experiments/02-merge-sort)
+add_subdirectory(experiments/03-recursive-algorithms)

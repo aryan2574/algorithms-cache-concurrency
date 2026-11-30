@@ -41,9 +41,15 @@ Results go to `<experiment>/results/<YYYY-MM-DD>-local/` unless `--out` is given
 | `oblivious` | `oblivious.csv` | cache-aware and cache-oblivious versions on row-major, column-major and tile-wise layouts, with plain-loop baselines, at every size in `OBLIVIOUS_SIZES` and every parameter in `OBLIVIOUS_PARAMS` (tile size, or smallest recursion block). Not run by default. Same checksum check. Tile-wise versions need n to be a multiple of the tile size. |
 | `transpose` | `transpose.csv` | out-of-place matrix transposition (`transpose_naive`, `transpose_tiled`, `transpose_oblivious`) at every size in `TRANSPOSE_SIZES` and every parameter in `TRANSPOSE_PARAMS`. Not run by default. Same checksum check. The sixth CSV column holds million elements/s (not GFLOPS). |
 
+| `poly_timings` | `poly-timings.csv` | for an experiment with a second problem family (experiment 03: polynomials next to matrices): every variant in `POLY_VARIANTS` at every size in `POLY_SIZES`, with cutoff `POLY_CUTOFF`. Not run by default. All versions must give the same (exact) checksum. |
+| `cutoff_sweep` | `cutoff-sweep.csv` | how the recursion cutoff (base-case size) changes the time: `CUTOFF_MATRIX_*` and `CUTOFF_POLY_*` (variants, sizes, parameters), plus the non-recursive baseline of each size. Not run by default. |
+
 ```bash
 bash scripts/run.sh experiments/01-matrix-multiplication environment tile_sweep oblivious \
     --out experiments/01-matrix-multiplication/results/<date>-<machine>
+
+bash scripts/run.sh experiments/03-recursive-algorithms environment timings poly_timings cutoff_sweep \
+    --out experiments/03-recursive-algorithms/results/<date>-<machine>
 ```
 
 ## Layout
@@ -59,7 +65,10 @@ scripts/
     ├── cache_counters.sh
     ├── no_vectorization.sh
     ├── oblivious.sh
-    └── tile_sweep.sh
+    ├── tile_sweep.sh
+    ├── transpose.sh
+    ├── poly_timings.sh
+    └── cutoff_sweep.sh
 ```
 
 Charts are made from the CSV files by a separate Python tool, see [plot/README.md](plot/README.md).

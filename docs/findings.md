@@ -37,6 +37,22 @@ Half a page per experiment. Full tables, figures and method: the experiment's ow
 
 ---
 
+## 03 — Recursive matrix and polynomial multiplication
+
+**Complete** (2026-11-30, Ryzen 5 5500U / WSL2). Report: [experiments/03-recursive-algorithms/README.md](../experiments/03-recursive-algorithms/README.md). Figures: `docs/03-recursive-algorithms/figures/2026-11-30-ryzen5500u-wsl2/` (`overview`, `speedup`, `normalised`, `exponents`, `cutoff_sweep`).
+
+Matrices: standard loops, 8-way recursion (\(O(n^3)\)), Strassen (7 products, \(O(n^{2.807})\)). Polynomials: schoolbook, 4-way recursion (\(O(n^2)\)), Karatsuba (3 products, \(O(n^{1.585})\)). Same base-case loops for the plain and the fast recursion, so only the number of recursive calls differs. 2274 unit-test checks pass; every benchmark run also verifies its result.
+
+- **Exponents match the theory:** Karatsuba **1.58** (theory 1.585), 4-way recursion 2.00, Strassen **2.86** (theory 2.81). Loops and schoolbook measure above their theory (3.34, 2.32) because of memory effects.
+- **Karatsuba** wins from ~64 coefficients; **4× at 1024, 22× at 65 536, 39.5× over the 4-way recursion at 2¹⁸** (0.8 s against 31.7 s; 78× against schoolbook, but schoolbook is memory-bound there).
+- **Strassen** only wins from **n ≈ 1024–2048**: 1.76× over the 8-way recursion at n = 2048, **2.34×** at n = 4096 (11.9 s against 27.9 s); 3.15× over the loops. At n ≤ 512 it is within the ±10% noise.
+- **Cutoff:** U-shaped, and the fast algorithms want a smaller one (Strassen 32, Karatsuba 16; plain recursions 64–128). Best-vs-best: Strassen 1.3–1.6×, Karatsuba 12.6–22.8×.
+- **Caveat:** the loops spike at n = 1024 (power-of-two conflict misses, as in experiment 01), so "loops / Strassen" there is not Strassen's gain; compare Strassen with the 8-way recursion.
+
+**Limits.** One machine, one thread, WSL2, medians of 5–7 runs, no cache counters, Strassen's numerical error and memory not measured, no FFT.
+
+---
+
 ## 02 — Merge sort
 
 **Complete** (two sessions, 2026-11-15, Ryzen 5 5500U / WSL2). Report: [experiments/02-merge-sort/README.md](../experiments/02-merge-sort/README.md).

@@ -38,7 +38,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import matplotlib.pyplot as plt  # noqa: E402
 
-from plotlib import data, diagrams, experiment01, experiment02, style  # noqa: E402
+from plotlib import data, diagrams, experiment01, experiment02, experiment03, style  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -46,6 +46,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 EXPERIMENTS = {
     "01-matrix-multiplication": experiment01,
     "02-merge-sort": experiment02,
+    "03-recursive-algorithms": experiment03,
 }
 
 
@@ -137,6 +138,8 @@ def make_session_figures(folder: Path, out_dir: Path | None, formats: list[str],
     run = data.load_run(folder)
     if experiment == "02-merge-sort":
         run.machine.dtype = "int64"
+    elif experiment == "03-recursive-algorithms":
+        run.machine.dtype = "double (matrices) / int64 (polynomials)"
     out_dir = out_dir or docs_folder(experiment) / "figures" / folder.name
     style.apply()
 
