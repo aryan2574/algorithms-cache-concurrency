@@ -10,6 +10,8 @@ Master's thesis experiments in C++20. Each experiment asks how memory layout and
 
 Hardware background (caches, TLB, what `perf` counts on this CPU): [docs/theory/caches.md](docs/theory/caches.md).
 
+**New reading (before more merge-sort experiments):** [docs/02-merge-sort/interval-bounds.md](docs/02-merge-sort/interval-bounds.md) — non-recursive mergesort that emits the recursive merge intervals `[a,b]` via trailing 1s in `b`.
+
 ## Repository map
 
 ```text
@@ -20,7 +22,7 @@ docs/
 └── 01-matrix-multiplication/ # generated figures and diagrams
 experiments/
 ├── 01-matrix-multiplication/ # report, code, benchmark.conf, notes/, results/
-├── 02-merge-sort/            # recursive vs iterative mergesort
+├── 02-merge-sort/            # recursive vs iterative mergesort (+ follow-up)
 └── 03-recursive-algorithms/  # Strassen, Karatsuba: code, unit tests, report, results/
 scripts/                      # shared measurement + figure tooling
 ```

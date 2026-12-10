@@ -55,7 +55,9 @@ Matrices: standard loops, 8-way recursion (\(O(n^3)\)), Strassen (7 products, \(
 
 ## 02 — Merge sort
 
-**Complete** (two sessions, 2026-11-15, Ryzen 5 5500U / WSL2). Report: [experiments/02-merge-sort/README.md](../experiments/02-merge-sort/README.md).
+**Complete** for recursive vs classic bottom-up (two sessions, 2026-11-15, Ryzen 5 5500U / WSL2). Report: [experiments/02-merge-sort/README.md](../experiments/02-merge-sort/README.md).
 
 Recursive vs iterative, same `merge`, `int64`, powers of two. **Iterative slightly faster while data fits in L3**; **recursive faster from the L3 boundary** (~**1.10–1.22×**, both runs). L2 misses **~2.5–5×** higher for iterative at `n ≥ 2¹⁸` (small-n counters noisy under WSL2). Theory: recursive \(O((n/L)(1+\log_2(n/Z)))\), iterative \(\Theta((n/L)\log n)\); with the temp buffer counted the ratio is \(\log_2 n / \log_2(2n/Z)\), about **3.1** on this L2 at \(n = 2^{22}\), and the measured L2 ratio there is about **2.7**. Aggarwal–Vitter lower bound needs funnelsort. Figures: `docs/02-merge-sort/figures/2026-11-15-ryzen5500u-wsl2-run2/`.
+
+**Follow-up (2026-12-09):** third schedule `interval` — trailing 1s in `b` emit the recursive merge order without recursion. Reading: [02-merge-sort/interval-bounds.md](02-merge-sort/interval-bounds.md). Session: `results/2026-12-09-ryzen5500u-wsl2-interval/`. **Cache hypothesis holds:** at \(n=2^{22}\) L2 misses are 1.18M (recursive), **0.99M (interval)**, 3.36M (iterative) — interval has the same order as recursive (0.61–0.90× of its misses at every size, cause not established) and is ~3.4× better than classic iterative. The code was verified separately: `merge_sort_tests` (4818 checks) shows all versions sort like `std::sort` and that the trailing-ones rule reproduces the recursive merge order. L1 miss rate likewise: interval tracks recursive (~3–4%), iterative ~6–7%. **Wall-clock is noisier** in this WSL session (at \(n=2^{20}\) recursive looked oddly slow; at \(n=2^{22}\) all three within ~2%); trust the counters more than one timing pass for the locality claim. Figures: `docs/02-merge-sort/figures/2026-12-09-ryzen5500u-wsl2-interval/`.
 

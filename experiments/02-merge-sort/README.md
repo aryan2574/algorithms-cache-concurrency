@@ -1,30 +1,34 @@
 # Experiment 02: Merge sort and the cache
 
-**Status:** **complete** - Measured twice on 2026-11-15 (Ryzen 5 5500U / WSL2). Agenda: [docs/agenda.md](../../docs/agenda.md). Findings: [docs/findings.md](../../docs/findings.md). Shared cache theory: [docs/theory/caches.md](../../docs/theory/caches.md).
+**Status:** **complete** for recursive vs classic bottom-up (measured twice on 2026-11-15) and for the **`interval` follow-up** (2026-12-09, same machine / WSL2). Reading: [docs/02-merge-sort/interval-bounds.md](../../docs/02-merge-sort/interval-bounds.md). Agenda: [docs/agenda.md](../../docs/agenda.md). Findings: [docs/findings.md](../../docs/findings.md). Shared cache theory: [docs/theory/caches.md](../../docs/theory/caches.md).
 
 ## 1. Question
 
-Mergesort can be written two ways that do the same merges:
+Mergesort can be written with the **same** merges in different orders:
 
 1. **Recursive (top-down):** split `A` into left and right halves, sort each recursively, then merge.
 2. **Iterative (bottom-up):** unroll the recursion — merge adjacent pairs, then quadruples, then octets, … until the array is sorted (outer loop over powers of 2, inner loop over blocks).
+3. **Interval (trailing 1s):** a for-loop over right endpoints `b` that emits the **recursive** merge intervals `[a,b]` from the trailing ones of `b` — depth-first order, no call stack.
 
-The iterative version has no recursion overhead, but every outer pass walks the whole array; for large `A` that can reload all of `A` into the cache on every pass. The recursive version, once a subarray fits in the cache, keeps working on that subarray until it is sorted. Which is faster, and how does the gap change with `n`?
+Classic iterative has no recursion overhead, but every outer pass walks the whole array; for large `A` that can reload all of `A` into the cache on every pass. Recursive (and interval) keep working on a subarray once it fits in cache. Which is faster, do interval and recursive match on misses, and how does the gap change with `n`?
 
 ## 2. Versions
 
-Both in [`main.cpp`](main.cpp). Same `merge`, same temporary buffer of length `n`, same random `int64` input (fixed seed). Each run checks its result against a reference version before timing.
+All three in [`main.cpp`](main.cpp). Same `merge`, same temporary buffer of length `n`, same random `int64` input (fixed seed). Each run checks its result against a reference version before timing.
 
-| Version     | Idea                                                                    |
-| ----------- | ----------------------------------------------------------------------- |
-| `recursive` | classic top-down: recurse on `[lo, mid)` and `[mid, hi)`, then `merge`  |
-| `iterative` | bottom-up: `for width = 1, 2, 4, …` merge adjacent blocks of that width |
+| Version     | Idea                                                                                         |
+| ----------- | -------------------------------------------------------------------------------------------- |
+| `recursive` | classic top-down: recurse on `[lo, mid)` and `[mid, hi)`, then `merge`                       |
+| `iterative` | bottom-up: `for width = 1, 2, 4, …` merge adjacent blocks of that width (breadth-first)     |
+| `interval`  | for `b = 1,3,5,…`: one merge per trailing 1-bit of `b` (depth-first, no recursion)         |
 
-`n` should be a power of 2 (as in the professor's unrolling). The program still accepts other lengths.
+`n` should be a power of 2 (required for `interval`; preferred for the clean bottom-up picture). `iterative` / `recursive` still accept other lengths.
 
 The sixth CSV column is named `gflops` for the shared scripts; here it holds **million elements sorted per second**.
 
 ![Bottom-up passes vs recursive locality](../../docs/02-merge-sort/diagrams/bottom_up_passes.png)
+
+Interval schedule (trailing 1s): see [interval-bounds.md](../../docs/02-merge-sort/interval-bounds.md).
 
 ## 3. Theory
 
@@ -148,18 +152,34 @@ Two sessions (same machine, same code): [`…-wsl2/`](results/2026-11-15-ryzen55
 
 Figure catalogue (needs / meaning): [scripts/plot/README.md](../../scripts/plot/README.md#figures-for-experiment-02).
 
+### 5.3 Interval follow-up (2026-12-09)
+
+Figures: [`docs/02-merge-sort/figures/2026-12-09-ryzen5500u-wsl2-interval/`](../../docs/02-merge-sort/figures/2026-12-09-ryzen5500u-wsl2-interval/). Diagram: [`interval_trailing_ones`](../../docs/02-merge-sort/diagrams/interval_trailing_ones.png).
+
+|         n | L2 misses rec | L2 misses interval | L2 misses it | interval/rec | it/rec |
+| --------: | ------------: | -----------------: | -----------: | -----------: | -----: |
+|    65 536 |        19.6 k |             11.9 k |       41.3 k |        0.61× |  2.11× |
+|   262 144 |        55.1 k |             49.6 k |        155 k |        0.90× |  2.82× |
+| 1 048 576 |         190 k |              149 k |        940 k |        0.78× |  4.94× |
+| 4 194 304 |        1.18 M |             0.99 M |       3.36 M |        0.84× |  2.85× |
+
+Checksums match all three versions at every `n`. Wall-clock in this WSL session was noisier than the Nov-15 runs — use the miss table as the main evidence that interval matches recursive locality.
+
 ## 6. Conclusions
 
-- **Tasks 5–6:** both versions implemented with a shared `merge`; iterative is the unrolled power-of-2 schedule.
+- **Tasks 5–6:** recursive and classic iterative implemented with a shared `merge`; iterative is the breadth-first power-of-2 schedule.
 - **Tasks 7–8:** for small `n`, iterative wins on overhead; for large `n` (past L3), recursive wins on locality. Reproduced in two sessions: ratio flips around L3 and reaches ~1.2× at `n = 2²²`.
 - **Task 9:** L2 misses support `Q_iter ≫ Q_rec` (about 2.5–5× for `n ≥ 2¹⁸`). Timing gap < miss gap (CPU work still matters; both do `Θ(n log n)` comparisons).
 - **Task 10:** matches the literature: recursive binary mergesort is the cache-oblivious flavour with \(O((N/B)\log(N/M))\); iterative pays \(\Theta((N/B)\log N)\). With the temporary buffer counted, the ratio of those two is \(\log_2 n / \log_2(2n/Z)\), about 3.1 on this L2 at \(n = 2^{22}\), not \(\log_2 Z\). The Aggarwal–Vitter lower bound is tighter still and needs funnelsort + a tall cache to match.
+- **Follow-up (2026-12-09):** `interval` encodes the recursive merge order with trailing 1s (see [interval-bounds.md](../../docs/02-merge-sort/interval-bounds.md)). **L2 misses: interval slightly below recursive (0.61–0.90×), both ≪ iterative** (at \(n=2^{22}\): 0.99M / 1.18M / 3.36M). Wall-clock under WSL was noisier — counters are the clean evidence for matching locality.
 
 ## 7. Limits
 
 - Restoring the input each repetition adds an `O(n)` copy to every timed run.
 - Recursion depth is `log₂ n` (fine up to `n = 2²⁴` and beyond on this stack).
-- WSL2: no L3/RAM counters; L3 effects appear only in timings.
+- `interval` requires power-of-two `n` (perfect binary merge tree).
+- The benchmark's own check compares the checksum with `recursive`, which is not independent of the other versions; independent correctness is checked by `merge_sort_tests` (compares with `std::sort`, 4818 checks; see [interval-bounds.md](../../docs/02-merge-sort/interval-bounds.md#tests)). The tests do not observe the merge order of the real loop directly.
+- WSL2: no L3/RAM counters; L3 effects appear only in timings; single-session wall-clock can be noisy.
 - Optimal cache-oblivious sorting (funnel sort) is not implemented — only classic mergesort.
 
 ## 8. Reproduce
@@ -190,4 +210,5 @@ Manual binary:
 cmake -S . -B build/02-merge-sort-release -DCMAKE_BUILD_TYPE=Release
 cmake --build build/02-merge-sort-release --target merge_sort --parallel
 ./build/02-merge-sort-release/experiments/02-merge-sort/merge_sort recursive 65536
+./build/02-merge-sort-release/experiments/02-merge-sort/merge_sort interval 65536
 ```
