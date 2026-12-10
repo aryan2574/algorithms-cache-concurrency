@@ -14,16 +14,31 @@
 //     plain_error_bound / strassen_error_bound   rigorous bounds on that error (max norm)
 //
 // The theory behind the bounds is written down in the experiment README (section 7).
+//
+// Compiler: GCC or Clang (built and run on WSL2 Ubuntu). Two things used here are not standard C++
+// and are checked below, so that another compiler stops with a clear error:
+//   - unsigned __int128 (mul_mod61): GCC and Clang on 64-bit targets, not MSVC;
+//   - a long double finer than double (the matrix reference rows): 80-bit on x86-64 GCC / Clang.
+//     On MSVC long double is the same as double; the reference rows would then be no better than
+//     the result they check, and the measured rounding error would be silently meaningless.
 
 #pragma once
 
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <stdexcept>
 #include <vector>
 
 #include "algorithms.hpp"
+
+#if !defined(__SIZEOF_INT128__)
+#error "reference.hpp needs unsigned __int128 (GCC or Clang on a 64-bit target); MSVC is not supported"
+#endif
+static_assert(std::numeric_limits<long double>::digits > std::numeric_limits<double>::digits,
+              "reference.hpp needs a long double finer than double for the matrix reference rows "
+              "(80-bit on x86-64 GCC / Clang; on MSVC long double is the same as double)");
 
 namespace rec {
 

@@ -42,7 +42,9 @@ scripts/                      # shared measurement + figure tooling
 
 ## Build and run
 
-Requirements: Git, CMake ≥ 3.20, a C++20 compiler (GCC / Clang / MSVC). On Ubuntu or WSL: `sudo apt install build-essential cmake git`.
+**Platform: Linux, here WSL2 Ubuntu.** All building, testing and measuring happens there: the timings in the reports were taken there, and the cache counters need Linux `perf`.
+
+Requirements: Git, CMake ≥ 3.20, GCC or Clang with C++20 (`sudo apt install build-essential cmake git`), and `perf` for the `cache_counters` check (the check is skipped without it). MSVC is not supported: experiment 03's `recursive_tests` and `recursive_verify` need `unsigned __int128` and a `long double` finer than `double` (on MSVC it is the same as `double`), and [`reference.hpp`](experiments/03-recursive-algorithms/reference.hpp) stops the build with an error without them.
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
@@ -54,7 +56,7 @@ cmake --build build --parallel
 ./build/experiments/03-recursive-algorithms/recursive_verify poly poly_karatsuba 1048576 32   # check a result against an exact reference
 ```
 
-On Visual Studio (multi-config): `cmake -S . -B build` then `cmake --build build --config Release --parallel`. Use a Release build for timings (Debug is ~35× slower here).
+Use a Release build for timings (Debug is ~35× slower here); the root `CMakeLists.txt` makes Release the default.
 
 Measure on Linux / WSL with the shared scripts ([scripts/README.md](scripts/README.md)):
 
@@ -64,7 +66,7 @@ bash scripts/run.sh experiments/02-merge-sort environment timings cache_counters
 bash scripts/run.sh --list
 ```
 
-Figures from a results folder ([scripts/plot/README.md](scripts/plot/README.md)):
+Figures from a results folder ([scripts/plot/README.md](scripts/plot/README.md)). This step is plain Python and only reads the CSV files, so it also runs on Windows (PowerShell below; the Linux commands are in the plot README):
 
 ```powershell
 python -m venv .venv
