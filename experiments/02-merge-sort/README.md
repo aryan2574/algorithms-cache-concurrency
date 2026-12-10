@@ -14,13 +14,13 @@ Classic iterative has no recursion overhead, but every outer pass walks the whol
 
 ## 2. Versions
 
-All three in [`main.cpp`](main.cpp). Same `merge`, same temporary buffer of length `n`, same random `int64` input (fixed seed). Each run checks its result against a reference version before timing.
+All three in [`main.cpp`](main.cpp); tests in [`tests.cpp`](tests.cpp). Same `merge`, same temporary buffer of length `n`, same random `int64` input (fixed seed). Each run checks its result against a reference version before timing.
 
-| Version     | Idea                                                                                         |
-| ----------- | -------------------------------------------------------------------------------------------- |
-| `recursive` | classic top-down: recurse on `[lo, mid)` and `[mid, hi)`, then `merge`                       |
-| `iterative` | bottom-up: `for width = 1, 2, 4, …` merge adjacent blocks of that width (breadth-first)     |
-| `interval`  | for `b = 1,3,5,…`: one merge per trailing 1-bit of `b` (depth-first, no recursion)         |
+| Version     | Idea                                                                                    |
+| ----------- | --------------------------------------------------------------------------------------- |
+| `recursive` | classic top-down: recurse on `[lo, mid)` and `[mid, hi)`, then `merge`                  |
+| `iterative` | bottom-up: `for width = 1, 2, 4, …` merge adjacent blocks of that width (breadth-first) |
+| `interval`  | for `b = 1,3,5,…`: one merge per trailing 1-bit of `b` (depth-first, no recursion)      |
 
 `n` should be a power of 2 (required for `interval`; preferred for the clean bottom-up picture). `iterative` / `recursive` still accept other lengths.
 
@@ -38,31 +38,31 @@ Ideal cache: `Z` words, line size `L` words; `Q` = lines transferred. Elements a
 
 When a subproblem of size `m` fits in cache (`2m ≲ Z`), sorting it costs about one cold load of those words, then the remaining merges hit. The largest such subproblem has `m ≈ Z/2`, so the levels that do **not** fit number about `log₂(2n/Z)`. Each such level scans `Θ(n)` words → classic recursive binary-mergesort bound (Frigo et al. / Brodal surveys):
 
-\[
-Q*{\mathrm{rec}} = O\Bigl(\frac{n}{L}\bigl(1 + \log*{2}\frac{n}{Z}\bigr)\Bigr).
-\]
+$$
+Q_{\mathrm{rec}} = O\Bigl(\frac{n}{L}\bigl(1 + \log_{2}\frac{n}{Z}\bigr)\Bigr).
+$$
 
 Compared with the iterative bound below, the ratio of the leading terms is
 
-\[
-\frac{Q*{\mathrm{iter}}}{Q*{\mathrm{rec}}} \approx \frac{\log_2 n}{\log_2(2n/Z)}
-\]
+$$
+\frac{Q_{\mathrm{iter}}}{Q_{\mathrm{rec}}} \approx \frac{\log_2 n}{\log_2(2n/Z)}
+$$
 
-when \(n > Z\). That ratio is **not** \(\log_2 Z\). \(\log_2 Z\) is only the difference of the two logarithms, so the iterative version moves about \((n/L)\log_2 Z\) _extra_ lines; the factor between the two counts falls back toward 1 for very large \(n\). On this L2 (\(Z = 2^{16}\) elements) at \(n = 2^{22}\) the ideal-cache ratio is \(22/7 \approx 3.1\). The recursive bound is still a factor \(\Theta(\log(Z/L))\) above the Aggarwal–Vitter sorting lower bound (funnelsort closes that gap).
+when $n > Z$. That ratio is **not** $\log_2 Z$. $\log_2 Z$ is only the difference of the two logarithms, so the iterative version moves about $(n/L)\log_2 Z$ _extra_ lines; the factor between the two counts falls back toward 1 for very large $n$. On this L2 ($Z = 2^{16}$ elements) at $n = 2^{22}$ the ideal-cache ratio is $22/7 \approx 3.1$. The recursive bound is still a factor $\Theta(\log(Z/L))$ above the Aggarwal–Vitter sorting lower bound (funnelsort closes that gap).
 
 ### Iterative (bottom-up) mergesort
 
 There are `log₂ n` passes. If `n ≫ Z`, each pass reads/writes the whole array (and temp) with little reuse from the previous pass:
 
-\[
-Q\_{\mathrm{iter}} = \Theta\Bigl(\frac{n}{L}\log n\Bigr).
-\]
+$$
+Q_{\mathrm{iter}} = \Theta\Bigl(\frac{n}{L}\log n\Bigr).
+$$
 
-Same leading `n/L`. The measured L2-miss ratio at \(n = 2^{22}\) is about 2.6–2.8 (both sessions), close to the ideal-cache 3.1: the timed run also copies the input back, the early passes are not all equally cold, and `perf` does not count L2 prefetches.
+Same leading `n/L`. The measured L2-miss ratio at $n = 2^{22}$ is about 2.6–2.8 (both sessions), close to the ideal-cache 3.1: the timed run also copies the input back, the early passes are not all equally cold, and `perf` does not count L2 prefetches.
 
 ### Regimes on this machine (working set `16n` bytes)
 
-Working set = array + temp = `16n` bytes. A level is crossed when that working set passes the cache (`n = cache_bytes / 16`): L1 at \(n = 2^{11}\) (2048), L2 at \(n = 2^{15}\) (32768), L3 at \(n = 2^{18}\) (262144).
+Working set = array + temp = `16n` bytes. A level is crossed when that working set passes the cache (`n = cache_bytes / 16`): L1 at $n = 2^{11}$ (2048), L2 at $n = 2^{15}$ (32768), L3 at $n = 2^{18}$ (262144).
 
 | Regime                      | `n`         | Expectation                                                       |
 | --------------------------- | ----------- | ----------------------------------------------------------------- |
@@ -75,22 +75,22 @@ Working set = array + temp = `16n` bytes. A level is crossed when that working s
 
 In the **I/O model** of Aggarwal & Vitter (1988), comparison-based sorting needs
 
-\[
-\Theta\Bigl(\frac{N}{B}\log\_{M/B}\frac{N}{B}\Bigr)
-\]
+$$
+\Theta\Bigl(\frac{N}{B}\log_{M/B}\frac{N}{B}\Bigr)
+$$
 
 block transfers (`M` = memory words, `B` = block / line words). That is also a lower bound for the **ideal-cache / cache-oblivious** model of Frigo, Leiserson, Prokop & Ramachandran (1999), because any cache-oblivious algorithm can be read as an I/O algorithm for every `M`, `B`.
 
-| Algorithm                         | Cache / I/O cost                                               | Notes                                                                                              |
-| --------------------------------- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Recursive binary mergesort        | \(O\bigl(\frac{N}{B}\bigl(1+\log\_{2}\frac{N}{M}\bigr)\bigr)\) | cache-oblivious; factor \(\Theta(\log(M/B))\) above the lower bound                                |
-| Bottom-up (iterative) mergesort   | \(\Theta\bigl(\frac{N}{B}\log\_{2} N\bigr)\) when \(N \gg M\)  | no \(M\) in the log; worst of the three for large \(N\)                                            |
-| Funnelsort (Frigo et al.)         | \(O\bigl(\frac{N}{B}\log\_{M/B}\frac{N}{B}\bigr)\)             | matches the lower bound under the **tall-cache** assumption \(M=\Omega(B^{2})\)                    |
-| Lower bound (any comparison sort) | \(\Omega\bigl(\frac{N}{B}\log\_{M/B}\frac{N}{B}\bigr)\)        | Aggarwal–Vitter; Brodal & Fagerberg: optimal cache-oblivious sorting needs a tall-cache assumption |
+| Algorithm                         | Cache / I/O cost                                            | Notes                                                                                              |
+| --------------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Recursive binary mergesort        | $O\bigl(\frac{N}{B}\bigl(1+\log_{2}\frac{N}{M}\bigr)\bigr)$ | cache-oblivious; factor $\Theta(\log(M/B))$ above the lower bound                                  |
+| Bottom-up (iterative) mergesort   | $\Theta\bigl(\frac{N}{B}\log_{2} N\bigr)$ when $N \gg M$    | no $M$ in the log; worst of the three for large $N$                                                |
+| Funnelsort (Frigo et al.)         | $O\bigl(\frac{N}{B}\log_{M/B}\frac{N}{B}\bigr)$             | matches the lower bound under the **tall-cache** assumption $M=\Omega(B^{2})$                      |
+| Lower bound (any comparison sort) | $\Omega\bigl(\frac{N}{B}\log_{M/B}\frac{N}{B}\bigr)$        | Aggarwal–Vitter; Brodal & Fagerberg: optimal cache-oblivious sorting needs a tall-cache assumption |
 
 **Empirical precedent:** LaMarca & Ladner (_The Influence of Caches on the Performance of Sorting_, 1999) already showed that restructuring mergesort / quicksort / heapsort for cache locality changes wall-clock time a lot; our recursive-vs-iterative comparison is the same phenomenon on modern hardware with `perf` counters.
 
-Our experiment implements classic binary mergesort only (not funnelsort). Theory predicts an L2-miss ratio near \(\log_2 n / \log_2(2n/Z)\) (about 3.1 at \(n = 2^{22}\) on this L2), not a factor \(\log_2 Z\), and it does **not** say that recursive binary mergesort is I/O-optimal — funnelsort would be needed for that.
+Our experiment implements classic binary mergesort only (not funnelsort). Theory predicts an L2-miss ratio near $\log_2 n / \log_2(2n/Z)$ (about 3.1 at $n = 2^{22}$ on this L2), not a factor $\log_2 Z$, and it does **not** say that recursive binary mergesort is I/O-optimal — funnelsort would be needed for that.
 
 ## 4. Method
 
@@ -143,7 +143,7 @@ Two sessions (same machine, same code): [`…-wsl2/`](results/2026-11-15-ryzen55
 | 1 048 576 |         202 k |        785 k |       **3.89×** |       **2.41×** |           3.4 |          5.9 |
 | 4 194 304 |        1.34 M |       3.71 M |       **2.77×** |       **2.64×** |           3.8 |          6.2 |
 
-\*At `n = 65 536`, WSL2 `perf` counts are noisy (run1 and run2 disagree); L1 miss _rate_ still favours recursive. From `n ≥ 262 144` both sessions agree: iterative has **~2.4–4.9× more L2 misses**. At \(n = 2^{22}\) that is 2.64× and 2.77×, against the ideal-cache prediction of about 3.1 on L2 (§3).
+\*At `n = 65 536`, WSL2 `perf` counts are noisy (run1 and run2 disagree); L1 miss _rate_ still favours recursive. From `n ≥ 262 144` both sessions agree: iterative has **~2.4–4.9× more L2 misses**. At $n = 2^{22}$ that is 2.64× and 2.77×, against the ideal-cache prediction of about 3.1 on L2 (§3).
 
 - L2 misses per element stay lower for recursive; iterative climbs — the full-array-pass story.
 - L1 _loads_ per element are a bit higher for recursive (call / stack traffic); the timing win tracks **L2 misses**, not raw L1 load count.
@@ -163,15 +163,27 @@ Figures: [`docs/02-merge-sort/figures/2026-12-09-ryzen5500u-wsl2-interval/`](../
 | 1 048 576 |         190 k |              149 k |        940 k |        0.78× |  4.94× |
 | 4 194 304 |        1.18 M |             0.99 M |       3.36 M |        0.84× |  2.85× |
 
-Checksums match all three versions at every `n`. Wall-clock in this WSL session was noisier than the Nov-15 runs — use the miss table as the main evidence that interval matches recursive locality.
+Median times of the same session (`timings.csv`):
+
+|         n | recursive (ms) | iterative (ms) | interval (ms) | interval/rec |
+| --------: | -------------: | -------------: | ------------: | -----------: |
+|     1 024 |          0.024 |          0.026 |         0.037 |        1.54× |
+|     4 096 |          0.221 |          0.199 |         0.226 |        1.02× |
+|    16 384 |           1.04 |           0.96 |          1.03 |        0.99× |
+|    65 536 |           4.73 |           4.55 |          4.84 |        1.02× |
+|   262 144 |           22.0 |           22.3 |          31.8 |        1.45× |
+| 1 048 576 |            157 |            109 |           102 |        0.65× |
+| 4 194 304 |            531 |            539 |           540 |        1.02× |
+
+Checksums match all three versions at every `n`. Wall-clock in this WSL session was noisier than the Nov-15 runs (recursive at `n = 2²⁰` is 157 ms here against 115 ms in run2; interval is 54% and 45% slower than recursive at `n = 2¹⁰` and `2¹⁸`, without a visible reason in the counters). Use the miss table as the main evidence that interval matches recursive locality; the timings support only "no consistent speed-up".
 
 ## 6. Conclusions
 
 - **Tasks 5–6:** recursive and classic iterative implemented with a shared `merge`; iterative is the breadth-first power-of-2 schedule.
 - **Tasks 7–8:** for small `n`, iterative wins on overhead; for large `n` (past L3), recursive wins on locality. Reproduced in two sessions: ratio flips around L3 and reaches ~1.2× at `n = 2²²`.
 - **Task 9:** L2 misses support `Q_iter ≫ Q_rec` (about 2.5–5× for `n ≥ 2¹⁸`). Timing gap < miss gap (CPU work still matters; both do `Θ(n log n)` comparisons).
-- **Task 10:** matches the literature: recursive binary mergesort is the cache-oblivious flavour with \(O((N/B)\log(N/M))\); iterative pays \(\Theta((N/B)\log N)\). With the temporary buffer counted, the ratio of those two is \(\log_2 n / \log_2(2n/Z)\), about 3.1 on this L2 at \(n = 2^{22}\), not \(\log_2 Z\). The Aggarwal–Vitter lower bound is tighter still and needs funnelsort + a tall cache to match.
-- **Follow-up (2026-12-09):** `interval` encodes the recursive merge order with trailing 1s (see [interval-bounds.md](../../docs/02-merge-sort/interval-bounds.md)). **L2 misses: interval slightly below recursive (0.61–0.90×), both ≪ iterative** (at \(n=2^{22}\): 0.99M / 1.18M / 3.36M). Wall-clock under WSL was noisier — counters are the clean evidence for matching locality.
+- **Task 10:** matches the literature: recursive binary mergesort is the cache-oblivious flavour with $O((N/B)\log(N/M))$; iterative pays $\Theta((N/B)\log N)$. With the temporary buffer counted, the ratio of those two is $\log_2 n / \log_2(2n/Z)$, about 3.1 on this L2 at $n = 2^{22}$, not $\log_2 Z$. The Aggarwal–Vitter lower bound is tighter still and needs funnelsort + a tall cache to match.
+- **Follow-up (2026-12-09):** `interval` encodes the recursive merge order with trailing 1s (see [interval-bounds.md](../../docs/02-merge-sort/interval-bounds.md)). **L2 misses: interval slightly below recursive (0.61–0.90×), both ≪ iterative** (at $n=2^{22}$: 0.99M / 1.18M / 3.36M). Wall-clock under WSL was noisier — counters are the clean evidence for matching locality.
 
 ## 7. Limits
 
@@ -187,6 +199,14 @@ Checksums match all three versions at every `n`. Wall-clock in this WSL session 
 ```bash
 bash scripts/run.sh experiments/02-merge-sort environment timings cache_counters \
   --out experiments/02-merge-sort/results/$(date +%F)-ryzen5500u-wsl2
+```
+
+Correctness tests (all three versions against `std::sort`, the trailing-ones rule against the recursive merge order; 4818 checks, under a second):
+
+```bash
+cmake -S . -B build/02-merge-sort-release -DCMAKE_BUILD_TYPE=Release
+cmake --build build/02-merge-sort-release --target merge_sort_tests --parallel
+./build/02-merge-sort-release/experiments/02-merge-sort/merge_sort_tests
 ```
 
 Quick smoke test:

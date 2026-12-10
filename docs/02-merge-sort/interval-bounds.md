@@ -26,18 +26,18 @@ This page only explains the schedule. Implementation and measurements come after
 
 Indices are **inclusive**. The interval `[a, b]` is the range that becomes sorted by **one** merge step. Its two children (already sorted) are the left and right halves:
 
-\[
+$$
 [a,b] \quad\text{merges}\quad
 \bigl[a,\; m\bigr]
 \;\text{and}\;
 \bigl[m+1,\; b\bigr]
 \quad\text{where}\quad
 m = \frac{a+b-1}{2}\quad\text{(for power-of-two lengths)}.
-\]
+$$
 
 Example: `[0, 7]` means merge `[0, 3]` with `[4, 7]`.
 
-For length \(2^i\), the midpoint is simply \(a + 2^{i-1} - 1\), or in half-open code style `[lo, hi)` with `mid = (lo+hi)/2` — same geometry, different endpoint convention. The interval language here matches the professor’s wording.
+For length $2^i$, the midpoint is simply $a + 2^{i-1} - 1$, or in half-open code style `[lo, hi)` with `mid = (lo+hi)/2` — same geometry, different endpoint convention. The interval language here matches the professor’s wording.
 
 ## 3. Recursive merge order (the target)
 
@@ -98,22 +98,22 @@ Look only at the completed intervals’ right ends:
 
 Rule:
 
-1. Walk odd right endpoints \(b = 1, 3, 5, 7, 9, \ldots\) (as long as \(b < n\)).
-2. Let \(k =\) number of **trailing ones** in the binary representation of \(b\).
-3. Emit **\(k\)** merges that all end at this \(b\), from small to large:
+1. Walk odd right endpoints $b = 1, 3, 5, 7, 9, \ldots$ (as long as $b < n$).
+2. Let $k =$ number of **trailing ones** in the binary representation of $b$.
+3. Emit **$k$** merges that all end at this $b$, from small to large:
 
-\[
+$$
 \text{for } i = 1, 2, \ldots, k:\qquad
 [a,b] = \bigl[b - 2^{i} + 1,\; b\bigr].
-\]
+$$
 
-Worked example for \(b = 7\) (`0111`, \(k = 3\)):
+Worked example for $b = 7$ (`0111`, $k = 3$):
 
-| \(i\) | length \(2^i\) | \(a = b - 2^i + 1\) | interval |
+| $i$ | length $2^i$ | $a = b - 2^i + 1$ | interval |
 | ---: | ---: | ---: | --- |
-| 1 | 2 | \(7-2+1=6\) | `[6, 7]` |
-| 2 | 4 | \(7-4+1=4\) | `[4, 7]` |
-| 3 | 8 | \(7-8+1=0\) | `[0, 7]` |
+| 1 | 2 | $7-2+1=6$ | `[6, 7]` |
+| 2 | 4 | $7-4+1=4$ | `[4, 7]` |
+| 3 | 8 | $7-8+1=0$ | `[0, 7]` |
 
 That is exactly the recursive order for the right half and then the full array.
 
@@ -179,10 +179,10 @@ Matches section 3. Classic bottom-up would have done `[4,5]` and `[6,7]` **befor
 | --- | --- | --- | --- |
 | Merge order | depth-first | breadth-first | depth-first |
 | Recursion | yes | no | no |
-| Predicted cache misses | best of the three so far | worse for large \(n\) | ≈ recursive |
+| Predicted cache misses | best of the three so far | worse for large $n$ | ≈ recursive |
 | Predicted overhead | call / stack cost | none | none (loop + bit ops) |
 
-Experiment 02 already showed: for large \(n\) (past the L3), recursive beats classic iterative on time and L2 misses; for small \(n\) the iterative version is slightly faster. The hypothesis for this third schedule was: **misses stay like recursive, time may improve** (result in section 9).
+Experiment 02 already showed: for large $n$ (past the L3), recursive beats classic iterative on time and L2 misses; for small $n$ the iterative version is slightly faster. The hypothesis for this third schedule was: **misses stay like recursive, time may improve** (result in section 9).
 
 ## 8. Edge cases (read before coding)
 
@@ -228,8 +228,8 @@ bash scripts/run.sh experiments/02-merge-sort environment timings cache_counters
 
 Session: `experiments/02-merge-sort/results/2026-12-09-ryzen5500u-wsl2-interval/`.
 
-- **L2 misses:** interval has the same order as recursive and is slightly *lower* (0.61×, 0.90×, 0.78×, 0.84× of recursive at \(n=2^{16}, 2^{18}, 2^{20}, 2^{22}\)), both much better than classic iterative (at \(n=2^{22}\): 0.99M / 1.18M / 3.36M). The hypothesis on cache behaviour **holds**. Why interval is consistently a little lower is not established: each counter row is the mean of 5 runs on WSL2, and the recursion's stack traffic is a possible but untested explanation. Do not claim more than "equal or slightly better".
-- **Wall-clock:** noisier in this WSL pass; do not lean on a single timing session for “interval is always faster.” Interval was *slower* than recursive at \(n=2^{10}\) (+54%) and \(2^{18}\) (+45%), faster at \(2^{20}\) (102 vs 157 ms, but recursive looks anomalously slow there compared with the 2026-11-15 sessions), and equal within 2% at \(2^{22}\). The claim supported by the data is the matching miss profile, not a speed-up.
+- **L2 misses:** interval has the same order as recursive and is slightly *lower* (0.61×, 0.90×, 0.78×, 0.84× of recursive at $n=2^{16}, 2^{18}, 2^{20}, 2^{22}$), both much better than classic iterative (at $n=2^{22}$: 0.99M / 1.18M / 3.36M). The hypothesis on cache behaviour **holds**. Why interval is consistently a little lower is not established: each counter row is the mean of 5 runs on WSL2, and the recursion's stack traffic is a possible but untested explanation. Do not claim more than "equal or slightly better".
+- **Wall-clock:** noisier in this WSL pass; do not lean on a single timing session for “interval is always faster.” Interval was *slower* than recursive at $n=2^{10}$ (+54%) and $2^{18}$ (+45%), faster at $2^{20}$ (102 vs 157 ms, but recursive looks anomalously slow there compared with the 2026-11-15 sessions), and equal within 2% at $2^{22}$. The claim supported by the data is the matching miss profile, not a speed-up.
 
 Figures: `docs/02-merge-sort/figures/2026-12-09-ryzen5500u-wsl2-interval/`.
 
@@ -237,9 +237,9 @@ Figures: `docs/02-merge-sort/figures/2026-12-09-ryzen5500u-wsl2-interval/`.
 
 [`experiments/02-merge-sort/tests.cpp`](../../experiments/02-merge-sort/tests.cpp) (target `merge_sort_tests`, 4818 checks, run time under a second) includes `main.cpp` with `main` renamed, so it tests the real sorts:
 
-1. all three versions equal `std::sort` for every power of two from 1 to \(2^{15}\) and eight input patterns (random, sorted, reverse, all equal, 4 distinct values, sawtooth, organ pipe, `int64` extremes), also when the scratch buffer holds stale data from an earlier sort;
+1. all three versions equal `std::sort` for every power of two from 1 to $2^{15}$ and eight input patterns (random, sorted, reverse, all equal, 4 distinct values, sawtooth, organ pipe, `int64` extremes), also when the scratch buffer holds stale data from an earlier sort;
 2. the classic iterative version also sorts every length 1 … 300;
-3. the trailing-ones rule of section 4, written independently of the code (trailing ones counted by shifting), produces exactly the merge list of the recursive algorithm, in the same order, for every power of two up to \(2^{12}\), starts with the list of section 6 for \(n = 8\), and `std::countr_one` agrees with the hand count for every odd `b`.
+3. the trailing-ones rule of section 4, written independently of the code (trailing ones counted by shifting), produces exactly the merge list of the recursive algorithm, in the same order, for every power of two up to $2^{12}$, starts with the list of section 6 for $n = 8$, and `std::countr_one` agrees with the hand count for every odd `b`.
 
 Check that the test can fail: changing `i <= trailing_ones` to `i < trailing_ones` in a copy of the loop makes 88 of the checks fail. **What it does not prove:** that the code emits the merges *in that order* is not observed directly (the loop calls `merge` internally and the sorted result does not depend on the order of independent merges); it follows from the code matching the rule, which is a three-line loop that can be read against section 5, and is supported by the miss counts above.
 
