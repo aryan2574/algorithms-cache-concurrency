@@ -48,6 +48,21 @@ check_environment() {
         echo "TILE_SIZES=$TILE_SIZES  TILE_SWEEP_SIZES=$TILE_SWEEP_SIZES  TILE_SWEEP_NAIVE_REFERENCE_MAX=$TILE_SWEEP_NAIVE_REFERENCE_MAX"
         echo "TILE_SWEEP_VERSIONS=$TILE_SWEEP_VERSIONS"
         echo "OBLIVIOUS_PARAMS=$OBLIVIOUS_PARAMS  OBLIVIOUS_SIZES=$OBLIVIOUS_SIZES"
+        if [ -n "${POLY_SIZES:-}" ]; then  # experiments with a second (polynomial) problem family
+            echo "POLY_VARIANTS=${POLY_VARIANTS:-}  POLY_SIZES=$POLY_SIZES  POLY_CUTOFF=${POLY_CUTOFF:-}"
+            echo "POLY_SLOW_VARIANTS=${POLY_SLOW_VARIANTS:-}  POLY_SLOW_MAX=${POLY_SLOW_MAX:-}"
+            echo "REPS_HUGE=${REPS_HUGE:-} (sizes >= ${HUGE_FROM:-never})  POLY_REPS_HUGE=${POLY_REPS_HUGE:-} (sizes >= ${POLY_HUGE_FROM:-never})"
+            echo "CUTOFF_MATRIX_SIZES=${CUTOFF_MATRIX_SIZES:-}  CUTOFF_MATRIX_PARAMS=${CUTOFF_MATRIX_PARAMS:-}"
+            echo "CUTOFF_POLY_SIZES=${CUTOFF_POLY_SIZES:-}  CUTOFF_POLY_PARAMS=${CUTOFF_POLY_PARAMS:-}"
+        fi
+        if [ -n "${VERIFY_TARGET:-}" ]; then
+            echo "VERIFY_TARGET=$VERIFY_TARGET  VERIFY_MATRIX_SIZES=${VERIFY_MATRIX_SIZES:-}  VERIFY_MATRIX_CUTOFF=${VERIFY_MATRIX_CUTOFF:-}"
+            echo "VERIFY_STRASSEN_CUTOFF_SIZE=${VERIFY_STRASSEN_CUTOFF_SIZE:-}  VERIFY_STRASSEN_CUTOFFS=${VERIFY_STRASSEN_CUTOFFS:-}"
+            echo "VERIFY_POLY_SIZES=${VERIFY_POLY_SIZES:-}  VERIFY_POLY_RANGES=${VERIFY_POLY_RANGES:-}  VERIFY_POLY_SLOW_MAX=${VERIFY_POLY_SLOW_MAX:-}"
+        fi
+        echo
+        echo "=== Memory (matters for the largest sizes) ==="
+        free -h 2>/dev/null || echo "free not available"
         echo "perf: $(perf --version 2>/dev/null || echo 'not available')"
     } >"$OUT_DIR/environment.txt"
 }

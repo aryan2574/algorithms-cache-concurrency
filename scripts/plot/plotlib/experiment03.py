@@ -5,6 +5,9 @@ tile_size holds the recursion cutoff):
   timings        matrices:    mm_loops, mm_recursive, mm_strassen
   poly-timings   polynomials: poly_schoolbook, poly_recursive, poly_karatsuba
   cutoff-sweep   both problems, one row per (algorithm, size, cutoff)
+  matrix-accuracy   rounding error against a long double reference (written by the `verify` check)
+  poly-verification exact comparison of the polynomial results (`verify` check; shown as a table in
+                    the README, not as a figure)
 
 Colour = role of the algorithm, the same in every figure:
   grey dotted     the standard algorithm (loops / schoolbook)
@@ -261,6 +264,74 @@ def fig_cutoff_sweep(run: Run):
     return fig
 
 
+def fig_accuracy(run: Run):
+    """Rounding error of the matrix algorithms against a long double reference, with the rigorous bounds.
+
+    Left: largest error against n (cutoff 64). Right: Strassen's error at one size against the
+    cutoff, i.e. against the number of recursion levels (smaller cutoff = more levels).
+    """
+    df = run.tables["matrix-accuracy"]
+    strassen = df[df.algorithm == "mm_strassen"]
+    # the cutoff used for the series over n: the one that appears at the most sizes
+    default_cutoff = int(strassen.groupby("cutoff").n.nunique().idxmax()) if len(strassen) else 64
+    by_cutoff = strassen.groupby("n").cutoff.nunique()
+    cutoff_sizes = [int(n) for n in by_cutoff[by_cutoff >= 3].index]
+
+    panels = 2 if cutoff_sizes else 1
+    fig, axes = plt.subplots(1, panels, figsize=(4.4 * panels + 0.6, 3.8), layout="constrained", squeeze=False)
+
+    ax = axes[0][0]
+    markers = {"mm_loops": "x", "mm_recursive": "s", "mm_strassen": "o"}
+    for alg in MATRIX:
+        sub = df[df.algorithm == alg]
+        if alg == "mm_strassen":
+            sub = sub[sub.cutoff == default_cutoff]
+        sub = sub.sort_values("n")
+        if sub.empty:
+            continue
+        st, label, _ = ALGORITHMS[alg]
+        ax.plot(sub.n, sub.max_abs_err, label=label, **{**st, "marker": markers[alg]},
+                markersize=4 if alg != "mm_recursive" else 7, markerfacecolor="none" if alg == "mm_recursive" else None)
+        if alg != "mm_loops":  # loops and the 8-way recursion have the same bound and the same error
+            ax.plot(sub.n, sub.error_bound, color=st["color"], linestyle=(0, (1, 2)), linewidth=0.9, alpha=0.8,
+                    label="worst-case bound, " + ("Strassen" if alg == "mm_strassen" else "standard / 8-way"))
+    ax.set_xscale("log", base=2)
+    ax.set_yscale("log")
+    ax.xaxis.set_major_formatter(mticker.FuncFormatter(lambda v, _: f"{int(v)}"))
+    # label the powers of two only: the odd sizes (100, 255, 1000) would overlap their neighbours
+    ax.set_xticks([int(n) for n in sorted(df.n.unique()) if int(n) & (int(n) - 1) == 0])
+    ax.tick_params(axis="x", labelsize=7)
+    ax.xaxis.set_minor_locator(mticker.NullLocator())
+    ax.set_xlabel("matrix size n")
+    ax.set_ylabel("largest error |C − C_exact|")
+    ax.set_title(f"Rounding error (cutoff {default_cutoff}; random data in [−1, 1])")
+    ax.legend(loc="upper left", fontsize=7)
+
+    if cutoff_sizes:
+        n = max(cutoff_sizes)
+        ax = axes[0][1]
+        sub = strassen[strassen.n == n].sort_values("cutoff")
+        st, label, _ = ALGORITHMS["mm_strassen"]
+        ax.plot(sub.cutoff, sub.max_abs_err, label=label, **st)
+        ax.plot(sub.cutoff, sub.error_bound, color=st["color"], linestyle=(0, (1, 2)), linewidth=0.9,
+                label="worst-case bound")
+        plain = df[(df.algorithm == "mm_loops") & (df.n == n)]
+        if len(plain):
+            ax.axhline(float(plain.max_abs_err.iloc[0]), color=style.GREY, linestyle=":",
+                       label="standard loops")
+        ax.set_xscale("log", base=2)
+        ax.set_yscale("log")
+        ax.xaxis.set_major_formatter(mticker.FuncFormatter(lambda v, _: f"{int(v)}"))
+        ax.set_xticks(sorted(sub.cutoff.unique()))
+        ax.xaxis.set_minor_locator(mticker.NullLocator())
+        ax.set_xlabel("base block size (cutoff)   ← more recursion levels")
+        ax.set_ylabel("largest error |C − C_exact|")
+        ax.set_title(f"Strassen at n = {n}: error against recursion depth")
+        ax.legend(loc="upper right", fontsize=7)
+    _finish_layout(fig)
+    return fig
+
+
 # ---------------------------------------------------------------------------- diagrams
 
 def diagram_recursion_counts():
@@ -291,6 +362,7 @@ FIGURES = {
     "normalised": (fig_normalised, []),
     "exponents": (fig_exponents, []),
     "cutoff_sweep": (fig_cutoff_sweep, ["cutoff-sweep"]),
+    "accuracy": (fig_accuracy, ["matrix-accuracy"]),
 }
 
 DIAGRAMS = {

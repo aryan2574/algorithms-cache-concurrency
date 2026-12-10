@@ -143,7 +143,7 @@ def load_run(folder: Path) -> Run:
 
 def _read_tables(folder: Path, prefix: str, tables: dict[str, pd.DataFrame]) -> None:
     for stem in ("tile-sweep", "oblivious", "timings", "cache-counters", "transpose",
-                 "poly-timings", "cutoff-sweep"):
+                 "poly-timings", "cutoff-sweep", "matrix-accuracy", "poly-verification"):
         path = folder / f"{stem}.csv"
         if path.is_file() and path.stat().st_size > 0:
             table = pd.read_csv(path)

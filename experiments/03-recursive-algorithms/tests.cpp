@@ -1,6 +1,10 @@
 // Correctness tests for experiment 03. Every algorithm is checked against an independent,
 // obviously-correct reference on many sizes (including odd and non-power-of-two sizes) and on
 // special inputs. Run: ./recursive_tests   (exit status 0 = all passed)
+//
+// The second half of the file tests the verification tools of reference.hpp (the NTT product, the
+// evaluation modulo 2^61 - 1, the long double reference rows and the error bounds), so that the
+// large-size verification of verify.cpp rests on references that are themselves tested.
 
 #include <cmath>
 #include <cstdlib>
@@ -9,6 +13,7 @@
 #include <string>
 
 #include "algorithms.hpp"
+#include "reference.hpp"
 
 using namespace rec;
 
@@ -190,6 +195,208 @@ static void test_matrix_algebra() {
     CHECK(max_abs_diff(left, right) < 1e-9, "strassen is associative up to rounding");
 }
 
+// ----------------------------------------------------------------------------- reference tools
+
+static Poly random_poly_range(int n, std::int64_t B) {
+    std::uniform_int_distribution<std::int64_t> d(-B, B);
+    Poly p(n);
+    for (auto& x : p) x = d(rng);
+    return p;
+}
+
+static long long count_differences(const Poly& x, const Poly& y) {
+    if (x.size() != y.size()) return -1;
+    long long diff = 0;
+    for (std::size_t i = 0; i < x.size(); ++i) diff += x[i] != y[i];
+    return diff;
+}
+
+static void test_ntt_reference() {
+    // The exact NTT product must equal schoolbook for every small size, both coefficient ranges
+    // (coefficients up to 1e6 give products up to n * 1e12), and different lengths.
+    for (int n = 1; n <= 70; ++n) {
+        for (std::int64_t B : {std::int64_t{100}, std::int64_t{1'000'000}}) {
+            const Poly a = random_poly_range(n, B), b = random_poly_range(n, B);
+            CHECK(ntt_multiply_exact(a, b) == poly_schoolbook(a, b), "ntt n=" << n << " B=" << B);
+        }
+    }
+    for (int n : {127, 128, 129, 1000, 4097}) {
+        const Poly a = random_poly_range(n, 1'000'000), b = random_poly_range(n, 1'000'000);
+        CHECK(ntt_multiply_exact(a, b) == poly_schoolbook(a, b), "ntt n=" << n << " large coefficients");
+    }
+    const Poly c = random_poly_range(37, 100), d = random_poly_range(5, 100);
+    CHECK(ntt_multiply_exact(c, d) == poly_schoolbook(c, d), "ntt different lengths 37 x 5");
+    CHECK(ntt_multiply_exact(d, c) == poly_schoolbook(d, c), "ntt different lengths 5 x 37");
+    CHECK(ntt_multiply_exact({3, 4, 6, 2}, {2, 1}) == (Poly{6, 11, 16, 10, 2}), "ntt worked example");
+    // The largest product the two-prime reference can represent is about 2.3e17: the extreme
+    // values +-limit must survive the reconstruction with the right sign.
+    const std::int64_t big = kNttExactLimit;
+    CHECK(ntt_multiply_exact({big}, {1}) == Poly{big}, "ntt reconstructs +limit");
+    CHECK(ntt_multiply_exact({-big}, {1}) == Poly{-big}, "ntt reconstructs -limit");
+}
+
+static void test_reference_detects_errors() {
+    // A verification that cannot fail proves nothing: a single wrong coefficient must be found.
+    const int n = 5000;
+    const Poly a = random_poly(n), b = random_poly(n);
+    const Poly good = poly_karatsuba(a, b, 32), reference = ntt_multiply_exact(a, b);
+    CHECK(count_differences(good, reference) == 0, "karatsuba equals the NTT reference at n=" << n);
+    for (std::size_t position : {std::size_t{0}, std::size_t{n - 1}, std::size_t{2 * n - 2}}) {
+        Poly bad = good;
+        bad[position] += 1;
+        CHECK(count_differences(bad, reference) == 1, "one wrong coefficient is counted, position " << position);
+        const std::uint64_t x = 2 + rng() % 1'000'000;
+        CHECK(poly_eval_mod61(bad, x) != mul_mod61(poly_eval_mod61(a, x), poly_eval_mod61(b, x)),
+              "evaluation modulo 2^61-1 detects the wrong coefficient at " << position);
+    }
+    Poly shorter = good;
+    shorter.pop_back();
+    CHECK(count_differences(shorter, reference) == -1, "a result of the wrong length is reported");
+}
+
+static void test_ntt_large_exact() {
+    // Exactness at sizes where schoolbook is too slow to be the reference.
+    {
+        const int n = 1 << 17;
+        const Poly a = random_poly(n), b = random_poly(n);
+        const Poly reference = ntt_multiply_exact(a, b);
+        CHECK(count_differences(poly_karatsuba(a, b, 32), reference) == 0, "karatsuba n=2^17 equals NTT");
+        CHECK(count_differences(poly_karatsuba(a, b, 8), reference) == 0, "karatsuba n=2^17 cutoff 8 equals NTT");
+    }
+    {
+        const int n = 1 << 15;
+        const Poly a = random_poly(n), b = random_poly(n);
+        const Poly reference = ntt_multiply_exact(a, b);
+        CHECK(count_differences(poly_recursive(a, b, 32), reference) == 0, "4-way recursion n=2^15 equals NTT");
+        CHECK(count_differences(poly_schoolbook(a, b), reference) == 0, "schoolbook n=2^15 equals NTT");
+    }
+    {
+        // Non-power-of-two and unequal lengths.
+        const Poly a = random_poly(100003), b = random_poly(70001);
+        CHECK(count_differences(poly_karatsuba(a, b, 16), ntt_multiply_exact(a, b)) == 0,
+              "karatsuba 100003 x 70001 equals NTT");
+    }
+}
+
+static void test_higher_coefficients() {
+    // Larger numbers: coefficients in [-1e6, 1e6]. Products reach n * 1e12; Karatsuba's
+    // intermediates are larger still (karatsuba_overflow_bound) but must stay inside int64.
+    CHECK(karatsuba_overflow_bound(1, 32, 10) == 400.0L, "overflow bound for n=1");
+    CHECK(karatsuba_overflow_bound(64, 32, 10) == 4.0L * 64 * 100 * 2, "overflow bound, 1 level");
+    CHECK(karatsuba_overflow_bound(65, 32, 10) == 4.0L * 65 * 100 * 4, "overflow bound, 2 levels (65 -> 33 -> 17)");
+    CHECK(plain_overflow_bound(1000, 100) == 1e7L, "plain overflow bound");
+    for (int n : {16, 100, 1000, 3000}) {
+        const std::int64_t B = 1'000'000;
+        for (int cutoff : {1, 8, 32}) {
+            if (karatsuba_overflow_bound(n, cutoff, B) >= 9.2e18L) continue;
+            const Poly a = random_poly_range(n, B), b = random_poly_range(n, B);
+            const Poly expected = poly_schoolbook(a, b);
+            CHECK(poly_karatsuba(a, b, cutoff) == expected, "karatsuba n=" << n << " B=1e6 cutoff=" << cutoff);
+            CHECK(poly_recursive(a, b, cutoff) == expected, "recursive n=" << n << " B=1e6 cutoff=" << cutoff);
+        }
+    }
+    // The bound must be conservative: it is never smaller than the real largest coefficient.
+    const Poly a = random_poly_range(2000, 1'000'000), b = random_poly_range(2000, 1'000'000);
+    std::int64_t largest = 0;
+    for (std::int64_t c : poly_karatsuba(a, b, 8)) largest = std::max<std::int64_t>(largest, c < 0 ? -c : c);
+    CHECK(static_cast<long double>(largest) <= karatsuba_overflow_bound(2000, 8, 1'000'000), "bound >= actual result");
+}
+
+static void test_mod61() {
+    for (int t = 0; t < 1000; ++t) {
+        const std::uint64_t a = rng() % kMersenne61, b = rng() % kMersenne61;
+        const std::uint64_t want = static_cast<std::uint64_t>(static_cast<unsigned __int128>(a) * b % kMersenne61);
+        CHECK(mul_mod61(a, b) == want, "mul_mod61 " << a << " * " << b);
+    }
+    CHECK(mul_mod61(kMersenne61 - 1, kMersenne61 - 1) == 1, "(-1) * (-1) = 1");
+    CHECK(poly_eval_mod61({1, 2, 1}, 5) == 36, "(1 + x)^2 at x = 5");
+    CHECK(poly_eval_mod61({-1}, 7) == kMersenne61 - 1, "negative coefficient is reduced to p - 1");
+    CHECK(poly_eval_mod61({3, 4, 6, 2}, 1) == 15, "sum of the coefficients at x = 1");
+    CHECK(poly_eval_mod61({3, 4, 6, 2}, kMersenne61 - 1) == 3, "3 - 4 + 6 - 2 = 3 at x = -1");
+    // The identity the verification relies on: (ab)(x) = a(x) b(x).
+    const Poly a = random_poly(500), b = random_poly(300);
+    const Poly product = poly_schoolbook(a, b);
+    for (int t = 0; t < 5; ++t) {
+        const std::uint64_t x = 2 + rng() % (kMersenne61 - 4);
+        CHECK(poly_eval_mod61(product, x) == mul_mod61(poly_eval_mod61(a, x), poly_eval_mod61(b, x)),
+              "(ab)(x) = a(x) b(x) modulo 2^61-1");
+    }
+}
+
+static void test_matrix_reference_tools() {
+    const int n = 37;
+    const Matrix A = random_matrix(n), B = random_matrix(n);
+    Matrix ref(A.size());
+    mm_naive(A, B, ref, n);
+    std::vector<long double> row;
+    for (int i : {0, 18, 36}) {
+        matrix_row_reference(A, B, n, i, row);
+        double worst = 0.0;
+        for (int j = 0; j < n; ++j)
+            worst = std::max(worst, std::abs(static_cast<double>(row[j]) - ref[static_cast<std::size_t>(i) * n + j]));
+        CHECK(worst < 1e-13, "long double reference row " << i << " agrees with the loops");
+    }
+    const StrassenShape s1 = strassen_shape(64, 64), s2 = strassen_shape(1000, 64), s3 = strassen_shape(2048, 64),
+                        s4 = strassen_shape(100, 64);
+    CHECK(s1.padded == 64 && s1.base == 64 && s1.levels == 0, "shape 64, cutoff 64: no recursion");
+    CHECK(s2.padded == 1008 && s2.base == 63 && s2.levels == 4, "shape 1000, cutoff 64: 63 * 2^4 = 1008");
+    CHECK(s3.padded == 2048 && s3.base == 64 && s3.levels == 5, "shape 2048, cutoff 64: 64 * 2^5");
+    CHECK(s4.padded == 100 && s4.base == 50 && s4.levels == 1, "shape 100, cutoff 64: 50 * 2");
+    // Without recursion Strassen's bound is the plain bound (n^2 u); with recursion it is larger.
+    CHECK(std::abs(strassen_error_bound(64, 64) / (64.0 * 64 * kUnitRoundoff) - 1.0) < 1e-12, "Strassen bound without levels = n^2 u");
+    CHECK(std::abs(plain_error_bound(64) / (64.0 * 64 * kUnitRoundoff) - 1.0) < 1e-3, "plain bound is about n^2 u");
+    CHECK(strassen_error_bound(1024, 64) > plain_error_bound(1024), "Strassen's bound exceeds the plain bound");
+    CHECK(strassen_error_bound(2048, 64) > strassen_error_bound(1024, 64), "Strassen's bound grows with n");
+}
+
+static double max_error_vs_reference(const Matrix& A, const Matrix& B, const Matrix& C, int n) {
+    double worst = 0.0;
+    std::vector<long double> row;
+    for (int i = 0; i < n; ++i) {
+        matrix_row_reference(A, B, n, i, row);
+        for (int j = 0; j < n; ++j)
+            worst = std::max(worst, static_cast<double>(std::fabs(C[static_cast<std::size_t>(i) * n + j] - row[j])));
+    }
+    return worst;
+}
+
+static void test_matrix_error_bounds() {
+    // The measured rounding error must stay below the rigorous bounds, and Strassen's error must
+    // grow when the recursion goes deeper (smaller cutoff) but stay far below the bound.
+    for (int n : {100, 256, 333, 512}) {
+        const Matrix A = random_matrix(n), B = random_matrix(n);
+        Matrix C(A.size());
+        mm_loops(A, B, C, n);
+        CHECK(max_error_vs_reference(A, B, C, n) <= plain_error_bound(n), "loops within the plain bound, n=" << n);
+        mm_recursive(A, B, C, n, 16);
+        CHECK(max_error_vs_reference(A, B, C, n) <= plain_error_bound(n), "8-way within the plain bound, n=" << n);
+        for (int cutoff : {64, 16, 4}) {
+            multiply_strassen(A, B, C, n, cutoff);
+            const double error = max_error_vs_reference(A, B, C, n);
+            CHECK(error <= strassen_error_bound(n, cutoff), "Strassen within Higham's bound, n=" << n << " cutoff=" << cutoff);
+            CHECK(error < 1e-9, "Strassen error is tiny on random data, n=" << n << " cutoff=" << cutoff);
+        }
+    }
+}
+
+static void test_matrix_exact_on_integers() {
+    // Integer entries make every product and sum exact in double (no rounding), so all three
+    // algorithms must give exactly the same matrix, including after Strassen's padding (n = 500).
+    std::uniform_int_distribution<int> small(-3, 3);
+    for (int n : {64, 256, 500}) {
+        Matrix A(static_cast<std::size_t>(n) * n), B(A.size()), expected(A.size()), C(A.size());
+        for (double& x : A) x = small(rng);
+        for (double& x : B) x = small(rng);
+        mm_loops(A, B, expected, n);
+        mm_recursive(A, B, C, n, 8);
+        CHECK(C == expected, "8-way recursion exact on integers, n=" << n);
+        for (int cutoff : {2, 8, 64}) {
+            multiply_strassen(A, B, C, n, cutoff);
+            CHECK(C == expected, "Strassen exact on integers, n=" << n << " cutoff=" << cutoff);
+        }
+    }
+}
+
 int main() {
     test_polynomial_worked_example();
     test_polynomial_special_cases();
@@ -200,6 +407,14 @@ int main() {
     test_matrix_all_sizes();
     test_matrix_larger();
     test_matrix_algebra();
+    test_ntt_reference();
+    test_reference_detects_errors();
+    test_ntt_large_exact();
+    test_higher_coefficients();
+    test_mod61();
+    test_matrix_reference_tools();
+    test_matrix_error_bounds();
+    test_matrix_exact_on_integers();
 
     std::cout << checks << " checks, " << failures << " failed\n";
     return failures == 0 ? 0 : 1;

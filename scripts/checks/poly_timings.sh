@@ -3,6 +3,8 @@
 # (experiment 03: polynomial multiplication next to matrix multiplication). Runs every variant in
 # POLY_VARIANTS at every size in POLY_SIZES with the cutoff POLY_CUTOFF, and writes
 # poly-timings.csv (one row per run, same columns as timings.csv).
+# The quadratic variants in POLY_SLOW_VARIANTS are skipped for sizes above POLY_SLOW_MAX (a run of
+# schoolbook at 2^20 coefficients takes about 17 minutes); the fast algorithm continues alone.
 # Skipped if POLY_VARIANTS is not set in benchmark.conf. Sourced by scripts/run.sh.
 
 check_poly_timings() {
@@ -14,13 +16,18 @@ check_poly_timings() {
     ensure_release_build
     log "Polynomial timings"
 
-    local out="$OUT_DIR/poly-timings.csv" size variant result
+    local out="$OUT_DIR/poly-timings.csv" size variant result slow
     : >"$out"
 
     for size in $POLY_SIZES; do
         for variant in $POLY_VARIANTS; do
+            if [ -n "${POLY_SLOW_MAX:-}" ] && [ "$size" -gt "$POLY_SLOW_MAX" ]; then
+                for slow in ${POLY_SLOW_VARIANTS:-}; do
+                    if [ "$variant" = "$slow" ]; then continue 2; fi
+                done
+            fi
             echo "n=$size $variant" >&2
-            result="$("$RELEASE_EXE" "$variant" "$size" "$(reps_for "$size")" "${POLY_CUTOFF:-32}")"
+            result="$("$RELEASE_EXE" "$variant" "$size" "$(reps_for_poly "$size")" "${POLY_CUTOFF:-32}")"
             if [ ! -s "$out" ]; then
                 echo "$result" | head -n 1 >"$out"
             fi

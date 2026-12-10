@@ -10,6 +10,8 @@ Master's thesis experiments in C++20. Each experiment asks how memory layout and
 
 Hardware background (caches, TLB, what `perf` counts on this CPU): [docs/theory/caches.md](docs/theory/caches.md).
 
+**New reading (before more merge-sort experiments):** [docs/02-merge-sort/interval-bounds.md](docs/02-merge-sort/interval-bounds.md) — non-recursive mergesort that emits the recursive merge intervals `[a,b]` via trailing 1s in `b`.
+
 ## Repository map
 
 ```text
@@ -17,10 +19,12 @@ docs/
 ├── agenda.md                 # start here
 ├── findings.md               # results, short
 ├── theory/caches.md          # shared cache theory
-└── 01-matrix-multiplication/ # generated figures and diagrams
+├── 01-matrix-multiplication/ # generated figures and diagrams
+├── 02-merge-sort/            # figures + interval-bounds.md (trailing-1s schedule)
+└── 03-recursive-algorithms/  # figures and diagrams
 experiments/
 ├── 01-matrix-multiplication/ # report, code, benchmark.conf, notes/, results/
-├── 02-merge-sort/            # recursive vs iterative mergesort
+├── 02-merge-sort/            # recursive vs iterative mergesort (+ follow-up)
 └── 03-recursive-algorithms/  # Strassen, Karatsuba: code, unit tests, report, results/
 scripts/                      # shared measurement + figure tooling
 ```
@@ -47,6 +51,7 @@ cmake --build build --parallel
 ./build/experiments/02-merge-sort/merge_sort recursive 65536
 ./build/experiments/03-recursive-algorithms/recursive_tests                      # unit tests
 ./build/experiments/03-recursive-algorithms/recursive_algorithms mm_strassen 1024 5 32
+./build/experiments/03-recursive-algorithms/recursive_verify poly poly_karatsuba 1048576 32   # check a result against an exact reference
 ```
 
 On Visual Studio (multi-config): `cmake -S . -B build` then `cmake --build build --config Release --parallel`. Use a Release build for timings (Debug is ~35× slower here).
