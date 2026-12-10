@@ -69,7 +69,10 @@ Blue dashed = recursive, vermillion solid = iterative, green dash-dot = interval
 | `normalised` | `timings` and/or `poly-timings` | time / n³ (matrices) or time / n² (polynomials): flat = that exponent |
 | `exponents` | `timings` and/or `poly-timings` | measured log-log slope (largest four sizes) against the theoretical exponent |
 | `cutoff_sweep` | `cutoff-sweep` | time against the recursion cutoff, best cutoff starred, baseline dotted |
+| `accuracy` | `matrix-accuracy` | rounding error of loops / 8-way / Strassen against n with the rigorous bounds (dotted), and Strassen's error against the cutoff (recursion depth) at one size |
 | `recursion_counts` | (diagram) | sub-problems per recursion depth: 8 vs 7 and 4 vs 3 |
+
+`poly-verification.csv` (exact comparison of the polynomial results) has no figure: it is a pass/fail table, reproduced in the experiment README.
 
 Grey dotted = standard algorithm, blue dashed = plain divide and conquer (8-way / 4-way), vermillion solid = Strassen / Karatsuba.
 
