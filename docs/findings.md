@@ -37,6 +37,16 @@ Half a page per experiment. Full tables, figures and method: the experiment's ow
 
 ---
 
+## 02 — Merge sort
+
+**Complete** for recursive vs classic bottom-up (two sessions, 2026-11-15, Ryzen 5 5500U / WSL2). Report: [experiments/02-merge-sort/README.md](../experiments/02-merge-sort/README.md).
+
+Recursive vs iterative, same `merge`, `int64`, powers of two. **Iterative slightly faster while data fits in L3**; **recursive faster from the L3 boundary** (~**1.10–1.22×**, both runs). L2 misses **~2.5–5×** higher for iterative at `n ≥ 2¹⁸` (small-n counters noisy under WSL2). Theory: recursive $O((n/L)(1+\log_2(n/Z)))$, iterative $\Theta((n/L)\log n)$; with the temp buffer counted the ratio is $\log_2 n / \log_2(2n/Z)$, about **3.1** on this L2 at $n = 2^{22}$, and the measured L2 ratio there is about **2.7**. Aggarwal–Vitter lower bound needs funnelsort. Figures: `docs/02-merge-sort/figures/2026-11-15-ryzen5500u-wsl2-run2/`.
+
+**Follow-up (2026-12-09):** third schedule `interval` — trailing 1s in `b` emit the recursive merge order without recursion. Reading: [02-merge-sort/interval-bounds.md](02-merge-sort/interval-bounds.md). Session: `results/2026-12-09-ryzen5500u-wsl2-interval/`. **Cache hypothesis holds:** at $n=2^{22}$ L2 misses are 1.18M (recursive), **0.99M (interval)**, 3.36M (iterative) — interval has the same order as recursive (0.61–0.90× of its misses at every size, cause not established) and is ~3.4× better than classic iterative. The code was verified separately: `merge_sort_tests` (4818 checks) shows all versions sort like `std::sort` and that the trailing-ones rule reproduces the recursive merge order. L1 miss rate: recursive 2.9–3.6%, interval 2.8–4.5% (it does 11–16% fewer L1 loads with about the same number of L1 misses, so the rate is higher), iterative 5.9–6.7%. **Wall-clock is noisier** in this WSL session (at $n=2^{20}$ recursive looked oddly slow; at $n=2^{22}$ all three within ~2%); trust the counters more than one timing pass for the locality claim. Figures: `docs/02-merge-sort/figures/2026-12-09-ryzen5500u-wsl2-interval/`.
+
+---
+
 ## 03 — Recursive matrix and polynomial multiplication
 
 **Complete** (session 1 2026-11-30, session 2 with larger sizes and result verification 2026-12-09; Ryzen 5 5500U / WSL2). Report: [experiments/03-recursive-algorithms/README.md](../experiments/03-recursive-algorithms/README.md). Figures: `docs/03-recursive-algorithms/figures/2026-11-30-ryzen5500u-wsl2/` (`overview`, `speedup`, `normalised`, `exponents`, `cutoff_sweep`) and `…/2026-12-09-ryzen5500u-wsl2-large/` (the same plus `accuracy`).
@@ -56,14 +66,4 @@ Matrices: standard loops, 8-way recursion ($O(n^3)$), Strassen (7 products, $O(n
 - **Caveat:** the loops spike at n = 1024 (power-of-two conflict misses, as in experiment 01), so "loops / Strassen" there is not Strassen's gain; compare Strassen with the 8-way recursion.
 
 **Limits.** One machine, one thread, WSL2, medians of 3–7 runs, no cache counters, Strassen's memory not measured, no benchmarked FFT, no big-integer multiplication, matrices n = 8192 and the cutoff sweep at large n not done, rounding error at n > 512 measured on 16 rows.
-
----
-
-## 02 — Merge sort
-
-**Complete** for recursive vs classic bottom-up (two sessions, 2026-11-15, Ryzen 5 5500U / WSL2). Report: [experiments/02-merge-sort/README.md](../experiments/02-merge-sort/README.md).
-
-Recursive vs iterative, same `merge`, `int64`, powers of two. **Iterative slightly faster while data fits in L3**; **recursive faster from the L3 boundary** (~**1.10–1.22×**, both runs). L2 misses **~2.5–5×** higher for iterative at `n ≥ 2¹⁸` (small-n counters noisy under WSL2). Theory: recursive $O((n/L)(1+\log_2(n/Z)))$, iterative $\Theta((n/L)\log n)$; with the temp buffer counted the ratio is $\log_2 n / \log_2(2n/Z)$, about **3.1** on this L2 at $n = 2^{22}$, and the measured L2 ratio there is about **2.7**. Aggarwal–Vitter lower bound needs funnelsort. Figures: `docs/02-merge-sort/figures/2026-11-15-ryzen5500u-wsl2-run2/`.
-
-**Follow-up (2026-12-09):** third schedule `interval` — trailing 1s in `b` emit the recursive merge order without recursion. Reading: [02-merge-sort/interval-bounds.md](02-merge-sort/interval-bounds.md). Session: `results/2026-12-09-ryzen5500u-wsl2-interval/`. **Cache hypothesis holds:** at $n=2^{22}$ L2 misses are 1.18M (recursive), **0.99M (interval)**, 3.36M (iterative) — interval has the same order as recursive (0.61–0.90× of its misses at every size, cause not established) and is ~3.4× better than classic iterative. The code was verified separately: `merge_sort_tests` (4818 checks) shows all versions sort like `std::sort` and that the trailing-ones rule reproduces the recursive merge order. L1 miss rate: recursive 2.9–3.6%, interval 2.8–4.5% (it does 11–16% fewer L1 loads with about the same number of L1 misses, so the rate is higher), iterative 5.9–6.7%. **Wall-clock is noisier** in this WSL session (at $n=2^{20}$ recursive looked oddly slow; at $n=2^{22}$ all three within ~2%); trust the counters more than one timing pass for the locality claim. Figures: `docs/02-merge-sort/figures/2026-12-09-ryzen5500u-wsl2-interval/`.
 
