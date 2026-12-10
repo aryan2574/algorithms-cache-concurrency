@@ -32,6 +32,10 @@ load_experiment() {
     : "${REPS:=7}"           # repetitions for sizes below LARGE_FROM
     : "${REPS_LARGE:=5}"     # repetitions for sizes from LARGE_FROM upwards
     : "${LARGE_FROM:=1024}"
+    : "${REPS_HUGE:=$REPS_LARGE}"  # repetitions for sizes from HUGE_FROM upwards (runs that take minutes)
+    : "${HUGE_FROM:=}"       # empty = no "huge" class
+    : "${POLY_REPS_HUGE:=$REPS_LARGE}"  # the same for the second problem family (POLY_SIZES)
+    : "${POLY_HUGE_FROM:=}"
     : "${EXTRA_ARGS:=}"      # appended after <variant> <size> <repetitions>
     : "${COUNTER_SIZES:=}"   # empty = skip the cache_counters check
     : "${COUNTER_RUNS:=3}"   # runs measured per cache_counters value (more = less noise)
@@ -47,9 +51,19 @@ load_experiment() {
     : "${OBLIVIOUS_SIZES:=$SIZES}"
 }
 
-# reps_for <size>
+# reps_for <size>   (sizes of the main problem: SIZES)
 reps_for() {
-    if [ "$1" -ge "$LARGE_FROM" ]; then echo "$REPS_LARGE"; else echo "$REPS"; fi
+    if [ -n "$HUGE_FROM" ] && [ "$1" -ge "$HUGE_FROM" ]; then echo "$REPS_HUGE"
+    elif [ "$1" -ge "$LARGE_FROM" ]; then echo "$REPS_LARGE"
+    else echo "$REPS"; fi
+}
+
+# reps_for_poly <size>   (sizes of the second problem family: POLY_SIZES; one polynomial of
+# 2^18 coefficients costs about as much as a 1024 x 1024 matrix, so the classes differ)
+reps_for_poly() {
+    if [ -n "$POLY_HUGE_FROM" ] && [ "$1" -ge "$POLY_HUGE_FROM" ]; then echo "$POLY_REPS_HUGE"
+    elif [ "$1" -ge "$LARGE_FROM" ]; then echo "$REPS_LARGE"
+    else echo "$REPS"; fi
 }
 
 # build_variant <build_dir> [extra CMAKE_CXX_FLAGS]
@@ -69,6 +83,19 @@ ensure_release_build() {
         build_variant "$RELEASE_BUILD_DIR"
         RELEASE_EXE="$RELEASE_BUILD_DIR/$EXP_REL/$TARGET"
         [ -x "$RELEASE_EXE" ] || die "executable not found: $RELEASE_EXE"
+    fi
+}
+
+# ensure_verify_build: builds the experiment's verification program (VERIFY_TARGET, set in
+# benchmark.conf) in the same Release build directory. Sets VERIFY_EXE.
+ensure_verify_build() {
+    : "${VERIFY_TARGET:?benchmark.conf must set VERIFY_TARGET for the verify check}"
+    if [ -z "${VERIFY_EXE:-}" ]; then
+        ensure_release_build
+        log "Building $VERIFY_TARGET (Release)"
+        cmake --build "$RELEASE_BUILD_DIR" --target "$VERIFY_TARGET" --parallel >/dev/null
+        VERIFY_EXE="$RELEASE_BUILD_DIR/$EXP_REL/$VERIFY_TARGET"
+        [ -x "$VERIFY_EXE" ] || die "executable not found: $VERIFY_EXE"
     fi
 }
 
