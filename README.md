@@ -49,6 +49,7 @@ Requirements: Git, CMake ≥ 3.20, GCC or Clang with C++20 (`sudo apt install bu
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel
+ctest --test-dir build                                                            # all unit tests (merge sort, recursive algorithms)
 ./build/experiments/01-matrix-multiplication/matrix_multiplication row_wise 512
 ./build/experiments/02-merge-sort/merge_sort recursive 65536
 ./build/experiments/03-recursive-algorithms/recursive_tests                      # unit tests
