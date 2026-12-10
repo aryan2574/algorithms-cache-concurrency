@@ -22,7 +22,7 @@
 COUNTER_EVENTS=(cache-references cache-misses L1-dcache-loads L1-dcache-load-misses
                 dTLB-loads dTLB-load-misses)
 # Versions that take no tile / block parameter (tile_size written as 0).
-COUNTER_PLAIN_VERSIONS=" naive row_wise col_wise transpose_naive transposed_b recursive iterative "
+COUNTER_PLAIN_VERSIONS=" naive row_wise col_wise transpose_naive transposed_b recursive iterative interval "
 
 # _perf_counts <variant> <size> <repetitions> <tile size> <reference> <name of associative array to fill>
 _perf_counts() {
@@ -100,7 +100,7 @@ check_cache_counters() {
             if [ -z "$reference" ]; then
                 if [[ "$variant" == transpose_* ]]; then
                     reference=transpose_naive
-                elif [[ "$variant" == recursive || "$variant" == iterative ]]; then
+                elif [[ "$variant" == recursive || "$variant" == iterative || "$variant" == interval ]]; then
                     reference=recursive
                 else
                     reference=row_wise

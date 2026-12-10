@@ -49,15 +49,16 @@ Colour = layout (blue row-major, orange column-major, green tile-wise); line sty
 
 | Name | Needs | Shows |
 |---|---|---|
-| `overview_time_vs_n` | `timings` | recursive vs iterative time against n |
-| `ratio_vs_n` | `timings` | iterative/recursive time ratio against n |
+| `overview_time_vs_n` | `timings` | recursive vs iterative vs interval time against n |
+| `ratio_vs_n` | `timings` | iterative/recursive and interval/recursive time ratios against n |
 | `throughput_vs_n` | `timings` | million elements/s against n |
 | `cache_misses` | `cache-counters` | L1 miss rate and L2 misses |
 | `misses_per_element` | `cache-counters` | L2 misses per element |
 | `l1_loads` | `cache-counters` | L1 loads per element (sanity) |
 | `bottom_up_passes` | (diagram) | iterative full-array passes vs recursive locality |
+| `interval_trailing_ones` | (diagram) | how trailing 1s in `b` emit recursive-order merges |
 
-Blue dashed = recursive, vermillion solid = iterative. Grey band on the ratio plot = ±10% noise. Vertical dotted lines = working set (`16n` bytes) vs L1 / L2 / L3.
+Blue dashed = recursive, vermillion solid = iterative, green dash-dot = interval. Grey band on the ratio plot = ±10% noise. Vertical dotted lines = working set (`16n` bytes) vs L1 / L2 / L3.
 
 ## Figures for experiment 03
 

@@ -1,4 +1,4 @@
-"""Figures for experiment 02 (merge sort: recursive vs iterative).
+"""Figures for experiment 02 (merge sort: recursive vs iterative vs interval).
 
 Tables: timings, cache-counters. Columns of timings match experiment 01
 (n, algorithm, tile_size, repetitions, median_ms, gflops, checksum); gflops holds
@@ -16,9 +16,13 @@ from .data import NotApplicable, Run, fmt_bytes
 
 REC = "recursive"
 IT = "iterative"
+IV = "interval"
 
 REC_STYLE = {"color": style.BLUE, "linestyle": "--", "marker": "s", "label": "recursive (top-down)"}
 IT_STYLE = {"color": style.VERMILLION, "linestyle": "-", "marker": "o", "label": "iterative (bottom-up)"}
+IV_STYLE = {"color": style.GREEN, "linestyle": "-.", "marker": "D", "label": "interval (trailing 1s)"}
+
+ALL = ((REC, REC_STYLE), (IT, IT_STYLE), (IV, IV_STYLE))
 
 
 def _finish_layout(fig, bottom: float = 0.04) -> None:
@@ -80,19 +84,18 @@ def _vlines(ax, positions: list[tuple[float, str]], lo: float, hi: float) -> Non
                     va="top", ha="right", fontsize=6, color="#555555")
 
 
-def _pair(df, n: int):
-    rec = df[(df.n == n) & (df.algorithm == REC)]
-    it = df[(df.n == n) & (df.algorithm == IT)]
-    if len(rec) == 0 or len(it) == 0:
+def _ms(df, n: int, algorithm: str) -> float | None:
+    sub = df[(df.n == n) & (df.algorithm == algorithm)]
+    if len(sub) == 0:
         return None
-    return float(rec.median_ms.iloc[0]), float(it.median_ms.iloc[0])
+    return float(sub.median_ms.iloc[0])
 
 
 def fig_overview_time_vs_n(run: Run):
-    """Median time against n for recursive and iterative mergesort."""
+    """Median time against n for the available mergesort versions."""
     df = run.tables["timings"]
     fig, ax = plt.subplots(figsize=(6.2, 3.6), layout="constrained")
-    for name, st in ((REC, REC_STYLE), (IT, IT_STYLE)):
+    for name, st in ALL:
         sub = df[df.algorithm == name].sort_values("n")
         if sub.empty:
             continue
@@ -103,36 +106,45 @@ def fig_overview_time_vs_n(run: Run):
     _vlines(ax, _cache_boundaries(run), min(ns), max(ns))
     ax.set_xlabel("array length n (int64)")
     ax.set_ylabel("median time (ms)")
-    ax.set_title("Merge sort: recursive vs iterative")
+    ax.set_title("Merge sort: recursive vs iterative vs interval")
     ax.legend(loc="upper left")
     _finish_layout(fig)
     return fig
 
 
 def fig_ratio_vs_n(run: Run):
-    """Time ratio iterative / recursive against n (>1 means recursive is faster)."""
+    """Time ratios against recursive (>1 means recursive is faster)."""
     df = run.tables["timings"]
-    ns, ratios = [], []
-    for n in sorted(df.n.unique()):
-        pair = _pair(df, int(n))
-        if pair is None:
-            continue
-        rec_ms, it_ms = pair
-        ns.append(int(n))
-        ratios.append(it_ms / rec_ms)
+    series = []
+    for name, color, marker, label in (
+        (IT, style.VERMILLION, "o", "iterative / recursive"),
+        (IV, style.GREEN, "D", "interval / recursive"),
+    ):
+        ns, ratios = [], []
+        for n in sorted(df.n.unique()):
+            rec_ms = _ms(df, int(n), REC)
+            other_ms = _ms(df, int(n), name)
+            if rec_ms is None or other_ms is None:
+                continue
+            ns.append(int(n))
+            ratios.append(other_ms / rec_ms)
+        if ns:
+            series.append((ns, ratios, color, marker, label))
 
-    if not ns:
-        raise NotApplicable("timings has no paired recursive/iterative rows")
+    if not series:
+        raise NotApplicable("timings has no paired rows against recursive")
 
     fig, ax = plt.subplots(figsize=(6.2, 3.6), layout="constrained")
-    ax.plot(ns, ratios, color=style.GREEN, marker="D", linestyle="-")
+    all_ns = sorted({n for ns, _, _, _, _ in series for n in ns})
+    for ns, ratios, color, marker, label in series:
+        ax.plot(ns, ratios, color=color, marker=marker, linestyle="-", label=label)
     ax.axhline(1.0, color=style.GREY, linestyle="--", linewidth=1.0, label="equal time")
-    ax.fill_between(ns, 1.0 - style.NOISE_BAND, 1.0 + style.NOISE_BAND,
+    ax.fill_between(all_ns, 1.0 - style.NOISE_BAND, 1.0 + style.NOISE_BAND,
                      color=style.GREY, alpha=0.15, label="±10% noise band")
-    _power_of_two_axis(ax, ns)
-    _vlines(ax, _cache_boundaries(run), min(ns), max(ns))
+    _power_of_two_axis(ax, all_ns)
+    _vlines(ax, _cache_boundaries(run), min(all_ns), max(all_ns))
     ax.set_xlabel("array length n (int64)")
-    ax.set_ylabel("time(iterative) / time(recursive)")
+    ax.set_ylabel("time(version) / time(recursive)")
     ax.set_title("Discrepancy vs n (>1 → recursive faster)")
     ax.legend(loc="best")
     _finish_layout(fig)
@@ -143,7 +155,7 @@ def fig_throughput_vs_n(run: Run):
     """Million elements sorted per second against n."""
     df = run.tables["timings"]
     fig, ax = plt.subplots(figsize=(6.2, 3.6), layout="constrained")
-    for name, st in ((REC, REC_STYLE), (IT, IT_STYLE)):
+    for name, st in ALL:
         sub = df[df.algorithm == name].sort_values("n")
         if sub.empty:
             continue
@@ -160,11 +172,11 @@ def fig_throughput_vs_n(run: Run):
 
 
 def fig_cache_misses(run: Run):
-    """L1 miss rate and L2 misses (perf cache-misses on Zen 2) for both versions."""
+    """L1 miss rate and L2 misses (perf cache-misses on Zen 2) for all versions."""
     df = run.tables["cache-counters"]
     fig, axes = plt.subplots(1, 2, figsize=(7.2, 3.4), layout="constrained")
 
-    for name, st in ((REC, REC_STYLE), (IT, IT_STYLE)):
+    for name, st in ALL:
         sub = df[df.algorithm == name].sort_values("n")
         if sub.empty:
             continue
@@ -187,16 +199,16 @@ def fig_cache_misses(run: Run):
     axes[1].set_ylabel("misses per sort (perf cache-misses)")
     axes[1].set_title("L2 misses (Zen 2: cache-misses)")
 
-    fig.suptitle("Cache counters: recursive vs iterative mergesort", fontsize=9)
+    fig.suptitle("Cache counters: mergesort schedules", fontsize=9)
     _finish_layout(fig)
     return fig
 
 
 def fig_misses_per_element(run: Run):
-    """L2 misses per element — highlights the extra full-array passes of iterative."""
+    """L2 misses per element — iterative pays extra full-array passes; interval ≈ recursive."""
     df = run.tables["cache-counters"]
     fig, ax = plt.subplots(figsize=(6.2, 3.6), layout="constrained")
-    for name, st in ((REC, REC_STYLE), (IT, IT_STYLE)):
+    for name, st in ALL:
         sub = df[df.algorithm == name].sort_values("n")
         if sub.empty:
             continue
@@ -213,10 +225,10 @@ def fig_misses_per_element(run: Run):
 
 
 def fig_l1_loads(run: Run):
-    """L1 loads per sort — both versions should be in the same ballpark (same merge work)."""
+    """L1 loads per sort — all versions should be in the same ballpark (same merge work)."""
     df = run.tables["cache-counters"]
     fig, ax = plt.subplots(figsize=(6.2, 3.6), layout="constrained")
-    for name, st in ((REC, REC_STYLE), (IT, IT_STYLE)):
+    for name, st in ALL:
         sub = df[df.algorithm == name].sort_values("n")
         if sub.empty:
             continue
@@ -286,6 +298,41 @@ def diagram_bottom_up_passes():
     return fig
 
 
+def diagram_interval_trailing_ones():
+    """Conceptual: for each odd b, trailing 1s decide which [a,b] merges fire."""
+    fig, ax = plt.subplots(figsize=(7.0, 3.6), layout="constrained")
+    ax.set_xlim(0, 10)
+    ax.set_ylim(0, 5)
+    ax.axis("off")
+    ax.set_title("Interval schedule: trailing 1s in b select the recursive merge order",
+                 fontsize=9, loc="left")
+
+    rows = [
+        ("b=1  0001", "1 trailing 1", ["[0,1]"]),
+        ("b=3  0011", "2 trailing 1s", ["[2,3]", "[0,3]"]),
+        ("b=5  0101", "1 trailing 1", ["[4,5]"]),
+        ("b=7  0111", "3 trailing 1s", ["[6,7]", "[4,7]", "[0,7]"]),
+    ]
+    colors = ["#DDEEFF", "#BBDDFF", "#DDEEFF", "#009E7333"]
+    for row_i, ((left, mid, intervals), fc) in enumerate(zip(rows, colors)):
+        y = 4.2 - row_i * 1.0
+        ax.add_patch(FancyBboxPatch((0.2, y - 0.35), 2.6, 0.7, boxstyle="round,pad=0.04",
+                                    facecolor=fc, edgecolor="#333333", linewidth=0.7))
+        ax.text(1.5, y, left, ha="center", va="center", fontsize=8, family="monospace")
+        ax.text(3.6, y, mid, ha="left", va="center", fontsize=8, color="#555555")
+        x = 6.0
+        for label in intervals:
+            ax.add_patch(FancyBboxPatch((x, y - 0.28), 1.15, 0.56, boxstyle="round,pad=0.03",
+                                        facecolor="#FFFFFF", edgecolor="#333333", linewidth=0.7))
+            ax.text(x + 0.575, y, label, ha="center", va="center", fontsize=7)
+            x += 1.25
+
+    ax.text(5.0, 0.35,
+            "Same order as recursive mergesort; implemented with a for-loop over b (no call stack).",
+            ha="center", fontsize=8, color="#333333")
+    return fig
+
+
 FIGURES = {
     "overview_time_vs_n": (fig_overview_time_vs_n, ["timings"]),
     "ratio_vs_n": (fig_ratio_vs_n, ["timings"]),
@@ -297,4 +344,5 @@ FIGURES = {
 
 DIAGRAMS = {
     "bottom_up_passes": diagram_bottom_up_passes,
+    "interval_trailing_ones": diagram_interval_trailing_ones,
 }

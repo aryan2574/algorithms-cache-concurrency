@@ -89,6 +89,8 @@ def style_for(version: str) -> dict:
         return {"color": BLUE, "linestyle": "--", "marker": "s", "label": "recursive (top-down)"}
     if version == "iterative":
         return {"color": VERMILLION, "linestyle": "-", "marker": "o", "label": "iterative (bottom-up)"}
+    if version == "interval":
+        return {"color": GREEN, "linestyle": "-.", "marker": "D", "label": "interval (trailing 1s)"}
     layout, kind = VERSIONS[version]
     linestyle, marker, kind_label = KIND_STYLE[kind]
     return {
