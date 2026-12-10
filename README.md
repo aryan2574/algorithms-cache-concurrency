@@ -19,7 +19,9 @@ docs/
 ├── agenda.md                 # start here
 ├── findings.md               # results, short
 ├── theory/caches.md          # shared cache theory
-└── 01-matrix-multiplication/ # generated figures and diagrams
+├── 01-matrix-multiplication/ # generated figures and diagrams
+├── 02-merge-sort/            # figures + interval-bounds.md (trailing-1s schedule)
+└── 03-recursive-algorithms/  # figures and diagrams
 experiments/
 ├── 01-matrix-multiplication/ # report, code, benchmark.conf, notes/, results/
 ├── 02-merge-sort/            # recursive vs iterative mergesort (+ follow-up)
@@ -49,6 +51,7 @@ cmake --build build --parallel
 ./build/experiments/02-merge-sort/merge_sort recursive 65536
 ./build/experiments/03-recursive-algorithms/recursive_tests                      # unit tests
 ./build/experiments/03-recursive-algorithms/recursive_algorithms mm_strassen 1024 5 32
+./build/experiments/03-recursive-algorithms/recursive_verify poly poly_karatsuba 1048576 32   # check a result against an exact reference
 ```
 
 On Visual Studio (multi-config): `cmake -S . -B build` then `cmake --build build --config Release --parallel`. Use a Release build for timings (Debug is ~35× slower here).

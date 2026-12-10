@@ -39,9 +39,15 @@ Half a page per experiment. Full tables, figures and method: the experiment's ow
 
 ## 03 — Recursive matrix and polynomial multiplication
 
-**Complete** (2026-11-30, Ryzen 5 5500U / WSL2). Report: [experiments/03-recursive-algorithms/README.md](../experiments/03-recursive-algorithms/README.md). Figures: `docs/03-recursive-algorithms/figures/2026-11-30-ryzen5500u-wsl2/` (`overview`, `speedup`, `normalised`, `exponents`, `cutoff_sweep`).
+**Complete** (session 1 2026-11-30, session 2 with larger sizes and result verification 2026-12-09; Ryzen 5 5500U / WSL2). Report: [experiments/03-recursive-algorithms/README.md](../experiments/03-recursive-algorithms/README.md). Figures: `docs/03-recursive-algorithms/figures/2026-11-30-ryzen5500u-wsl2/` (`overview`, `speedup`, `normalised`, `exponents`, `cutoff_sweep`) and `…/2026-12-09-ryzen5500u-wsl2-large/` (the same plus `accuracy`).
 
-Matrices: standard loops, 8-way recursion (\(O(n^3)\)), Strassen (7 products, \(O(n^{2.807})\)). Polynomials: schoolbook, 4-way recursion (\(O(n^2)\)), Karatsuba (3 products, \(O(n^{1.585})\)). Same base-case loops for the plain and the fast recursion, so only the number of recursive calls differs. 2274 unit-test checks pass; every benchmark run also verifies its result.
+Matrices: standard loops, 8-way recursion (\(O(n^3)\)), Strassen (7 products, \(O(n^{2.807})\)). Polynomials: schoolbook, 4-way recursion (\(O(n^2)\)), Karatsuba (3 products, \(O(n^{1.585})\)). Same base-case loops for the plain and the fast recursion, so only the number of recursive calls differs. 3529 unit-test checks pass; every benchmark run also verifies its result.
+
+**Session 2 (2026-12-09): larger sizes and "check the results".**
+- **Larger.** Polynomials to **2²² = 4.2 million coefficients**: Karatsuba takes 65 s, the time grows by **3.0× per doubling** and the fitted exponent over 2¹⁹ … 2²² is **1.58** (theory 1.585), the same as over 2¹⁵ … 2¹⁸. Schoolbook / 4-way stop at 2¹⁸ (schoolbook at 2²² would take about 4.7 hours, extrapolated). Matrices were re-measured up to n = 4096; **n = 8192 was not reached** (about 7 minutes per run of the standard loops).
+- **Matrix timings are less repeatable than thought:** between the two sessions the same configuration differs by up to 76% (8-way at n = 1024: 264 vs 464 ms). So Strassen's lead over the 8-way recursion is a range: not faster at n ≤ 512, **1.1–1.9× at 1024–2048, 1.8–2.3× at 4096**. Polynomial timings reproduce within about 10%.
+- **Results are right.** Every coefficient of every polynomial product (42 runs, up to 2²² coefficients, coefficient ranges 100 and 1000) equals an independent exact product from the number-theoretic transform; the int64 overflow guard proves no intermediate value can overflow (a range of 10 000 at 2²² is refused). All matrix products are exactly right on integer matrices (27 runs, n up to 4096, also non-powers of two where Strassen pads).
+- **Strassen costs accuracy:** largest rounding error 1.8× that of the standard loops at n = 256, **11× at n = 4096** (4.8·10⁻¹² against 4.3·10⁻¹³), growing 1.6–2.1× per recursion level (n = 2048: cutoff 256 → 4 gives 4.7·10⁻¹³ → 1.8·10⁻¹¹). Far below the theoretical worst case (3·10⁵ times smaller). The 8-way recursion has exactly the loops' error. The fastest cutoff (32) is therefore not the most accurate.
 
 - **Exponents match the theory:** Karatsuba **1.58** (theory 1.585), 4-way recursion 2.00, Strassen **2.86** (theory 2.81). Loops and schoolbook measure above their theory (3.34, 2.32) because of memory effects.
 - **Karatsuba** wins from ~64 coefficients; **4× at 1024, 22× at 65 536, 39.5× over the 4-way recursion at 2¹⁸** (0.8 s against 31.7 s; 78× against schoolbook, but schoolbook is memory-bound there).
@@ -49,7 +55,7 @@ Matrices: standard loops, 8-way recursion (\(O(n^3)\)), Strassen (7 products, \(
 - **Cutoff:** U-shaped, and the fast algorithms want a smaller one (Strassen 32, Karatsuba 16; plain recursions 64–128). Best-vs-best: Strassen 1.3–1.6×, Karatsuba 12.6–22.8×.
 - **Caveat:** the loops spike at n = 1024 (power-of-two conflict misses, as in experiment 01), so "loops / Strassen" there is not Strassen's gain; compare Strassen with the 8-way recursion.
 
-**Limits.** One machine, one thread, WSL2, medians of 5–7 runs, no cache counters, Strassen's numerical error and memory not measured, no FFT.
+**Limits.** One machine, one thread, WSL2, medians of 3–7 runs, no cache counters, Strassen's memory not measured, no benchmarked FFT, no big-integer multiplication, matrices n = 8192 and the cutoff sweep at large n not done, rounding error at n > 512 measured on 16 rows.
 
 ---
 
