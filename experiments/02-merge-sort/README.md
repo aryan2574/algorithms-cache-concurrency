@@ -154,16 +154,15 @@ Figure catalogue (needs / meaning): [scripts/plot/README.md](../../scripts/plot/
 
 ### 5.3 Interval follow-up (2026-12-09)
 
-Figures: [`docs/02-merge-sort/figures/2026-12-09-ryzen5500u-wsl2-interval/`](../../docs/02-merge-sort/figures/2026-12-09-ryzen5500u-wsl2-interval/). Diagram: [`interval_trailing_ones`](../../docs/02-merge-sort/diagrams/interval_trailing_ones.png).
+Third schedule, same machine and code base, one session: [`results/2026-12-09-ryzen5500u-wsl2-interval/`](results/2026-12-09-ryzen5500u-wsl2-interval/) (`timings.csv`, `cache-counters.csv`, `environment.txt`). Figures: [`docs/02-merge-sort/figures/2026-12-09-ryzen5500u-wsl2-interval/`](../../docs/02-merge-sort/figures/2026-12-09-ryzen5500u-wsl2-interval/). Counter rows are the mean of 5 runs (`runs_measured`); the checksums of all three versions match at every `n`. Question: does the trailing-1s schedule keep the recursive cache behaviour, and is it faster without the call overhead?
 
-|         n | L2 misses rec | L2 misses interval | L2 misses it | interval/rec | it/rec |
-| --------: | ------------: | -----------------: | -----------: | -----------: | -----: |
-|    65 536 |        19.6 k |             11.9 k |       41.3 k |        0.61× |  2.11× |
-|   262 144 |        55.1 k |             49.6 k |        155 k |        0.90× |  2.82× |
-| 1 048 576 |         190 k |              149 k |        940 k |        0.78× |  4.94× |
-| 4 194 304 |        1.18 M |             0.99 M |       3.36 M |        0.84× |  2.85× |
+![interval schedule: trailing 1s of b](../../docs/02-merge-sort/diagrams/interval_trailing_ones.png)
 
-Median times of the same session (`timings.csv`):
+#### Time vs n
+
+![median time vs n, three schedules](../../docs/02-merge-sort/figures/2026-12-09-ryzen5500u-wsl2-interval/overview_time_vs_n.png)
+
+![time ratios to recursive](../../docs/02-merge-sort/figures/2026-12-09-ryzen5500u-wsl2-interval/ratio_vs_n.png)
 
 |         n | recursive (ms) | iterative (ms) | interval (ms) | interval/rec |
 | --------: | -------------: | -------------: | ------------: | -----------: |
@@ -175,7 +174,36 @@ Median times of the same session (`timings.csv`):
 | 1 048 576 |            157 |            109 |           102 |        0.65× |
 | 4 194 304 |            531 |            539 |           540 |        1.02× |
 
-Checksums match all three versions at every `n`. Wall-clock in this WSL session was noisier than the Nov-15 runs (recursive at `n = 2²⁰` is 157 ms here against 115 ms in run2; interval is 54% and 45% slower than recursive at `n = 2¹⁰` and `2¹⁸`, without a visible reason in the counters). Use the miss table as the main evidence that interval matches recursive locality; the timings support only "no consistent speed-up".
+- **No consistent speed-up.** At `n = 2¹²…2¹⁶` and `2²²` interval is within the ±10% noise band of recursive (0.99–1.02×). The three outliers go both ways: slower at `2¹⁰` (1.54×) and `2¹⁸` (1.45×), faster at `2²⁰` (0.65×).
+- **This session is noisier than 2026-11-15.** Recursive at `n = 2²⁰` takes 157 ms here against 115 ms in run2, so most of the 0.65× is recursive being slow, not interval being fast. The slow points at `2¹⁰` and `2¹⁸` have no visible cause in the counters. A repeat on a quieter machine is listed as open in [docs/agenda.md](../../docs/agenda.md).
+- The timings therefore support only "interval is as fast as recursive, not clearly faster". The locality claim rests on the counters below.
+
+#### Cache counters
+
+![L1 miss rate and L2 misses, three schedules](../../docs/02-merge-sort/figures/2026-12-09-ryzen5500u-wsl2-interval/cache_misses.png)
+
+![L2 misses per element, three schedules](../../docs/02-merge-sort/figures/2026-12-09-ryzen5500u-wsl2-interval/misses_per_element.png)
+
+|         n | L2 misses rec | L2 misses interval | L2 misses it | interval/rec | it/rec |
+| --------: | ------------: | -----------------: | -----------: | -----------: | -----: |
+|    65 536 |        19.6 k |             11.9 k |       41.3 k |        0.61× |  2.11× |
+|   262 144 |        55.1 k |             49.6 k |        155 k |        0.90× |  2.82× |
+| 1 048 576 |         190 k |              149 k |        940 k |        0.78× |  4.94× |
+| 4 194 304 |        1.18 M |             0.99 M |       3.36 M |        0.84× |  2.85× |
+
+![L1 loads per element, three schedules](../../docs/02-merge-sort/figures/2026-12-09-ryzen5500u-wsl2-interval/l1_loads.png)
+
+|         n | L1 loads rec | L1 loads interval | L1 loads it | L1 miss % rec | L1 miss % interval | L1 miss % it |
+| --------: | -----------: | ----------------: | ----------: | ------------: | -----------------: | -----------: |
+|    65 536 |       7.72 M |            6.88 M |      6.18 M |          2.93 |               2.80 |         6.36 |
+|   262 144 |       36.7 M |            30.7 M |      29.5 M |          3.03 |               3.45 |         5.89 |
+| 1 048 576 |        151 M |             134 M |       132 M |          3.45 |               3.88 |         5.95 |
+| 4 194 304 |        682 M |             590 M |       585 M |          3.64 |               4.49 |         6.73 |
+
+- **Hypothesis holds: the L2 miss profile is that of recursive.** Interval has the same order of L2 misses as recursive, slightly fewer at every size (0.61–0.90×), and 3.1–6.3× fewer than classic iterative (3.5×, 3.1×, 6.3×, 3.4× at `n = 2¹⁶, 2¹⁸, 2²⁰, 2²²`). At `n = 2²²`: 0.99 M / 1.18 M / 3.36 M (interval / recursive / iterative). The reason for the small advantage over recursive is not established (5 runs per row, WSL2 counters).
+- **Fewer loads, same misses.** Interval executes 11–16% fewer L1 loads than recursive (no call and stack traffic) and within 1–11% of iterative's count. Its absolute L1 misses are 0.85–1.06× recursive's, so its L1 miss *rate* is higher (4.5% against 3.6% at `2²²`) only because the denominator is smaller. Both are far below iterative's 6–7%.
+- WSL2 has no L3 counters, so the L3 effect is visible only in the timings (see above).
+- Details, pseudocode and the correctness tests: [docs/02-merge-sort/interval-bounds.md](../../docs/02-merge-sort/interval-bounds.md).
 
 ## 6. Conclusions
 
